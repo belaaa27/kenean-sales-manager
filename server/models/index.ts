@@ -107,3 +107,8 @@ export {
   StockReconciliation,
   StockCleanupLog,
 };
+export { recordAuditLog } from "./AuditLog.js";
+export type {
+  StockMovementDirection,
+  StockMovementType,
+} from "./StockMovement.js";
