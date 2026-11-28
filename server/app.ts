@@ -1,64 +1,116 @@
-import express from "express";
+import express, {
+  type NextFunction,
+  type Request,
+  type Response,
+} from "express";
 import session from "express-session";
 import MySQLStoreFactory from "express-mysql-session";
 import helmet from "helmet";
+import "./models/index.js";
 import { sequelize } from "./config/database.js";
 import authRoutes from "./routes/auth.js";
+import catalogRoutes from "./routes/catalog.js";
 import healthRoutes from "./routes/health.js";
+import stockRoutes from "./routes/stock.js";
+import stockCleanupRoutes from "./routes/stockCleanup.js";
+import workdaysRoutes from "./routes/workdays.js";
+import { ServiceError } from "./services/catalogService.js";
 
-const MySQLStore = MySQLStoreFactory(
-  session as unknown as Parameters<typeof MySQLStoreFactory>[0],
+const sessionSecret = process.env.SESSION_SECRET;
+if (!sessionSecret || sessionSecret.trim().length < 16) {
+  throw new Error(
+    "SESSION_SECRET environment variable must be set and at least 16 characters long.",
+  );
+}
+
+const MySQLStore = MySQLStoreFactory(session);
+
+const sessionStore = new MySQLStore({
+  host: process.env.DB_HOST,
+  port: Number(process.env.DB_PORT || 4000),
+  user: process.env.DB_USER,
+  password: process.env.DB_PASSWORD,
+  database: process.env.DB_NAME,
+  ssl:
+    process.env.DB_SSL === "false"
+      ? undefined
+      : {
+          minVersion: "TLSv1.2",
+          rejectUnauthorized: true,
+        },
+  createDatabaseTable: true,
+  schema: {
+    tableName: "sessions",
+    columnNames: {
+      session_id: "sid",
+      expires: "expires",
+      data: "data",
+    },
+  },
+});
+
+const app = express();
+
+app.set("trust proxy", 1);
+app.use(helmet());
+app.use(express.json({ limit: "1mb" }));
+
+app.use(
+  session({
+    name: "kenean.sid",
+    secret: sessionSecret,
+    store: sessionStore,
+    resave: false,
+    saveUninitialized: false,
+    cookie: {
+      httpOnly: true,
+      sameSite: "lax",
+      secure: process.env.NODE_ENV === "production",
+      maxAge: 1000 * 60 * 60 * 24 * 7,
+    },
+  }),
 );
 
-export function createApp() {
-  const app = express();
-  const isProd = process.env.NODE_ENV === "production";
+app.use("/api/v1/health", healthRoutes);
+app.use("/api/v1/auth", authRoutes);
+app.use("/api/v1/catalog", catalogRoutes);
+app.use("/api/v1/workdays", workdaysRoutes);
+app.use("/api/v1/stock", stockRoutes);
+app.use("/api/v1/stock-cleanup", stockCleanupRoutes);
 
-  if (isProd) {
-    app.set("trust proxy", 1);
+app.use((_req: Request, res: Response) => {
+  res.status(404).json({ error: "Not found" });
+});
+
+app.use((err: unknown, _req: Request, res: Response, next: NextFunction) => {
+  void next;
+  if (err instanceof ServiceError) {
+    res.status(err.statusCode).json({ error: err.message });
+    return;
   }
 
-  app.use(helmet());
-  app.use(express.json({ limit: "1mb" }));
+  if (
+    typeof err === "object" &&
+    err !== null &&
+    "name" in err &&
+    (err.name === "SequelizeValidationError" ||
+      err.name === "SequelizeUniqueConstraintError")
+  ) {
+    const message =
+      "message" in err && typeof err.message === "string"
+        ? err.message
+        : "Database validation failed";
+    res.status(400).json({ error: message });
+    return;
+  }
 
-  const sessionStore = new MySQLStore(
-    {
-      clearExpired: true,
-      checkExpirationInterval: 900000, // 15 min
-      expiration: 86400000 * 7, // 7 days
-      createDatabaseTable: true,
-      schema: {
-        tableName: "sessions",
-        columnNames: {
-          session_id: "sid",
-          expires: "expires",
-          data: "data",
-        },
-      },
-    },
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    (sequelize as unknown as { connectionManager: { pool: any } })
-      .connectionManager.pool,
-  );
+  console.error("Unhandled API error:", err);
+  res.status(500).json({ error: "Internal server error" });
+});
 
-  app.use(
-    session({
-      name: "kenean.sid",
-      secret: process.env.SESSION_SECRET!,
-      store: sessionStore,
-      resave: false,
-      saveUninitialized: false,
-      cookie: {
-        httpOnly: true,
-        secure: isProd,
-        sameSite: isProd ? "strict" : "lax",
-        maxAge: 86400000 * 7,
-      },
-    }),
-  );
-
-  app.use("/api/v1/health", healthRoutes);
-  app.use("/api/v1/auth", authRoutes);
-
+function createApp() {
   return app;
 }
+
+export { app, createApp, sequelize };
+export default app;
