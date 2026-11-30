@@ -20,13 +20,13 @@ export class Product
   extends Model<ProductAttributes, ProductCreationAttributes>
   implements ProductAttributes
 {
-  public id!: number;
-  public name!: string;
-  public category!: string;
-  public base_unit_name!: string;
-  public is_active!: boolean;
-  public readonly created_at!: Date;
-  public readonly updated_at!: Date;
+  declare id: number;
+  declare name: string;
+  declare category: string;
+  declare base_unit_name: string;
+  declare is_active: boolean;
+  declare readonly created_at: Date;
+  declare readonly updated_at: Date;
 }
 
 Product.init(

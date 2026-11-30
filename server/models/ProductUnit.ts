@@ -22,14 +22,14 @@ export class ProductUnit
   extends Model<ProductUnitAttributes, ProductUnitCreationAttributes>
   implements ProductUnitAttributes
 {
-  public id!: number;
-  public product_id!: number;
-  public unit_name!: string;
-  public conversion_factor!: string;
-  public default_price!: string;
-  public is_active!: boolean;
-  public readonly created_at!: Date;
-  public readonly updated_at!: Date;
+  declare id: number;
+  declare product_id: number;
+  declare unit_name: string;
+  declare conversion_factor: string;
+  declare default_price: string;
+  declare is_active: boolean;
+  declare readonly created_at: Date;
+  declare readonly updated_at: Date;
 }
 
 ProductUnit.init(

@@ -24,15 +24,15 @@ export class StockCleanupLog
   extends Model<StockCleanupLogAttributes, StockCleanupLogCreationAttributes>
   implements StockCleanupLogAttributes
 {
-  public id!: number;
-  public user_id!: number;
-  public confirmation_token_hash!: string;
-  public target_workday_ids!: number[];
-  public cutoff_work_date!: string;
-  public deleted_movements_count!: number;
-  public status!: StockCleanupStatus;
-  public exported_at!: Date;
-  public executed_at!: Date | null;
+  declare id: number;
+  declare user_id: number;
+  declare confirmation_token_hash: string;
+  declare target_workday_ids: number[];
+  declare cutoff_work_date: string;
+  declare deleted_movements_count: number;
+  declare status: StockCleanupStatus;
+  declare exported_at: Date;
+  declare executed_at: Date | null;
 }
 
 StockCleanupLog.init(

@@ -35,18 +35,18 @@ export class StockReconciliation
   >
   implements StockReconciliationAttributes
 {
-  public id!: number;
-  public workday_id!: number;
-  public product_id!: number;
-  public loaded_base_qty!: string;
-  public sold_base_qty!: string;
-  public net_adjusted_base_qty!: string;
-  public expected_return_base_qty!: string;
-  public physical_return_base_qty!: string;
-  public discrepancy_base_qty!: string;
-  public explanation!: string | null;
-  public readonly created_at!: Date;
-  public readonly updated_at!: Date;
+  declare id: number;
+  declare workday_id: number;
+  declare product_id: number;
+  declare loaded_base_qty: string;
+  declare sold_base_qty: string;
+  declare net_adjusted_base_qty: string;
+  declare expected_return_base_qty: string;
+  declare physical_return_base_qty: string;
+  declare discrepancy_base_qty: string;
+  declare explanation: string | null;
+  declare readonly created_at: Date;
+  declare readonly updated_at: Date;
 }
 
 StockReconciliation.init(

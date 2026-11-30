@@ -34,18 +34,18 @@ export class StockMovement
   extends Model<StockMovementAttributes, StockMovementCreationAttributes>
   implements StockMovementAttributes
 {
-  public id!: number;
-  public workday_id!: number;
-  public product_id!: number;
-  public product_unit_id!: number | null;
-  public movement_type!: StockMovementType;
-  public direction!: StockMovementDirection;
-  public entered_qty!: string;
-  public base_qty!: string;
-  public reason!: string | null;
-  public recorded_at!: Date;
-  public readonly created_at!: Date;
-  public readonly updated_at!: Date;
+  declare id: number;
+  declare workday_id: number;
+  declare product_id: number;
+  declare product_unit_id: number | null;
+  declare movement_type: StockMovementType;
+  declare direction: StockMovementDirection;
+  declare entered_qty: string;
+  declare base_qty: string;
+  declare reason: string | null;
+  declare recorded_at: Date;
+  declare readonly created_at: Date;
+  declare readonly updated_at: Date;
 }
 
 StockMovement.init(

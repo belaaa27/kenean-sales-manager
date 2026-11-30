@@ -1,7 +1,7 @@
 import { DataTypes, Model, type Optional } from "sequelize";
 import { sequelize } from "../config/database.js";
 
-interface UserAttributes {
+export interface UserAttributes {
   id: number;
   username: string;
   password_hash: string;
@@ -10,7 +10,7 @@ interface UserAttributes {
   updated_at?: Date;
 }
 
-type UserCreationAttributes = Optional<
+export type UserCreationAttributes = Optional<
   UserAttributes,
   "id" | "created_at" | "updated_at"
 >;
@@ -19,12 +19,12 @@ export class User
   extends Model<UserAttributes, UserCreationAttributes>
   implements UserAttributes
 {
-  public id!: number;
-  public username!: string;
-  public password_hash!: string;
-  public full_name!: string;
-  public readonly created_at!: Date;
-  public readonly updated_at!: Date;
+  declare id: number;
+  declare username: string;
+  declare password_hash: string;
+  declare full_name: string;
+  declare readonly created_at: Date;
+  declare readonly updated_at: Date;
 }
 
 User.init(
@@ -34,9 +34,31 @@ User.init(
       autoIncrement: true,
       primaryKey: true,
     },
-    username: { type: DataTypes.STRING(64), allowNull: false, unique: true },
-    password_hash: { type: DataTypes.STRING(255), allowNull: false },
-    full_name: { type: DataTypes.STRING(120), allowNull: false },
+    username: {
+      type: DataTypes.STRING(64),
+      allowNull: false,
+      unique: true,
+      validate: {
+        notEmpty: true,
+      },
+    },
+    password_hash: {
+      type: DataTypes.STRING(255),
+      allowNull: false,
+      validate: {
+        notEmpty: true,
+      },
+    },
+    full_name: {
+      type: DataTypes.STRING(120),
+      allowNull: false,
+      validate: {
+        notEmpty: true,
+      },
+    },
   },
-  { sequelize, tableName: "users" },
+  {
+    sequelize,
+    tableName: "users",
+  },
 );

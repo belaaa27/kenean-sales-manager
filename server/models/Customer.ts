@@ -21,14 +21,14 @@ export class Customer
   extends Model<CustomerAttributes, CustomerCreationAttributes>
   implements CustomerAttributes
 {
-  public id!: number;
-  public name!: string;
-  public business_type!: string;
-  public phone!: string | null;
-  public notes!: string | null;
-  public is_active!: boolean;
-  public readonly created_at!: Date;
-  public readonly updated_at!: Date;
+  declare id: number;
+  declare name: string;
+  declare business_type: string;
+  declare phone: string | null;
+  declare notes: string | null;
+  declare is_active: boolean;
+  declare readonly created_at: Date;
+  declare readonly updated_at: Date;
 }
 
 Customer.init(

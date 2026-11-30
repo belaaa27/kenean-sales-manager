@@ -12,20 +12,23 @@ export interface AuditLogAttributes {
   created_at?: Date;
 }
 
-type AuditLogCreation = Optional<AuditLogAttributes, "id" | "created_at">;
+export type AuditLogCreationAttributes = Optional<
+  AuditLogAttributes,
+  "id" | "user_id" | "before_state" | "after_state" | "created_at"
+>;
 
 export class AuditLog
-  extends Model<AuditLogAttributes, AuditLogCreation>
+  extends Model<AuditLogAttributes, AuditLogCreationAttributes>
   implements AuditLogAttributes
 {
-  public id!: number;
-  public user_id!: number | null;
-  public entity_type!: string;
-  public entity_id!: string;
-  public action!: string;
-  public before_state!: Record<string, unknown> | null;
-  public after_state!: Record<string, unknown> | null;
-  public readonly created_at!: Date;
+  declare id: number;
+  declare user_id: number | null;
+  declare entity_type: string;
+  declare entity_id: string;
+  declare action: string;
+  declare before_state: Record<string, unknown> | null;
+  declare after_state: Record<string, unknown> | null;
+  declare readonly created_at: Date;
 }
 
 AuditLog.init(
@@ -35,19 +38,85 @@ AuditLog.init(
       autoIncrement: true,
       primaryKey: true,
     },
-    user_id: { type: DataTypes.INTEGER.UNSIGNED, allowNull: true },
-    entity_type: { type: DataTypes.STRING(64), allowNull: false },
-    entity_id: { type: DataTypes.STRING(64), allowNull: false },
-    action: { type: DataTypes.STRING(32), allowNull: false },
-    before_state: { type: DataTypes.JSON, allowNull: true },
-    after_state: { type: DataTypes.JSON, allowNull: true },
+    user_id: {
+      type: DataTypes.INTEGER.UNSIGNED,
+      allowNull: true,
+      references: {
+        model: "users",
+        key: "id",
+      },
+      onDelete: "RESTRICT",
+      onUpdate: "RESTRICT",
+    },
+    entity_type: {
+      type: DataTypes.STRING(64),
+      allowNull: false,
+      validate: {
+        notEmpty: true,
+      },
+    },
+    entity_id: {
+      type: DataTypes.STRING(64),
+      allowNull: false,
+      validate: {
+        notEmpty: true,
+      },
+    },
+    action: {
+      type: DataTypes.STRING(32),
+      allowNull: false,
+      validate: {
+        notEmpty: true,
+      },
+    },
+    before_state: {
+      type: DataTypes.JSON,
+      allowNull: true,
+    },
+    after_state: {
+      type: DataTypes.JSON,
+      allowNull: true,
+    },
   },
-  { sequelize, tableName: "audit_logs", updatedAt: false },
+  {
+    sequelize,
+    tableName: "audit_logs",
+    updatedAt: false,
+    indexes: [
+      {
+        name: "idx_audit_logs_user_id",
+        fields: ["user_id"],
+      },
+      {
+        name: "idx_audit_logs_entity",
+        fields: ["entity_type", "entity_id"],
+      },
+    ],
+  },
 );
 
+export interface RecordAuditLogInput {
+  user_id: number | null;
+  entity_type: string;
+  entity_id: string;
+  action: string;
+  before_state?: Record<string, unknown> | null;
+  after_state?: Record<string, unknown> | null;
+}
+
 export async function recordAuditLog(
-  params: Omit<AuditLogAttributes, "id" | "created_at">,
+  input: RecordAuditLogInput,
   transaction?: Transaction,
 ): Promise<AuditLog> {
-  return AuditLog.create(params, { transaction });
+  return AuditLog.create(
+    {
+      user_id: input.user_id,
+      entity_type: input.entity_type,
+      entity_id: input.entity_id,
+      action: input.action,
+      before_state: input.before_state ?? null,
+      after_state: input.after_state ?? null,
+    },
+    { transaction },
+  );
 }

@@ -5,6 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:api": "tsx --env-file=.env server/dev.ts",
+    "bootstrap:owner": "tsx --env-file=.env server/db/bootstrapOwner.ts",
     "build": "tsc -b && vite build",
     "lint": "eslint .",
     "preview": "vite preview"

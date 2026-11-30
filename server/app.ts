@@ -5,6 +5,7 @@ import express, {
 } from "express";
 import session from "express-session";
 import MySQLStoreFactory from "express-mysql-session";
+import mysql2 from "mysql2";
 import helmet from "helmet";
 import "./models/index.js";
 import { sequelize } from "./config/database.js";
@@ -23,31 +24,45 @@ if (!sessionSecret || sessionSecret.trim().length < 16) {
   );
 }
 
-const MySQLStore = MySQLStoreFactory(session);
+const useSsl = process.env.DB_SSL !== "false";
 
-const sessionStore = new MySQLStore({
+// Create the session pool directly so mysql2 receives the TLS options.
+const sessionPool = mysql2.createPool({
   host: process.env.DB_HOST,
   port: Number(process.env.DB_PORT || 4000),
   user: process.env.DB_USER,
   password: process.env.DB_PASSWORD,
   database: process.env.DB_NAME,
-  ssl:
-    process.env.DB_SSL === "false"
-      ? undefined
-      : {
+
+  waitForConnections: true,
+  connectionLimit: Number(process.env.DB_POOL_MAX || 2),
+
+  ...(useSsl
+    ? {
+        ssl: {
           minVersion: "TLSv1.2",
           rejectUnauthorized: true,
         },
-  createDatabaseTable: true,
-  schema: {
-    tableName: "sessions",
-    columnNames: {
-      session_id: "sid",
-      expires: "expires",
-      data: "data",
+      }
+    : {}),
+});
+
+const MySQLStore = MySQLStoreFactory(session);
+
+const sessionStore = new MySQLStore(
+  {
+    createDatabaseTable: true,
+    schema: {
+      tableName: "sessions",
+      columnNames: {
+        session_id: "sid",
+        expires: "expires",
+        data: "data",
+      },
     },
   },
-});
+  sessionPool,
+);
 
 const app = express();
 
@@ -83,7 +98,10 @@ app.use((_req: Request, res: Response) => {
 });
 
 app.use((err: unknown, _req: Request, res: Response, next: NextFunction) => {
-  void next;
+  if (res.headersSent) {
+    return next(err);
+  }
+
   if (err instanceof ServiceError) {
     res.status(err.statusCode).json({ error: err.message });
     return;
@@ -100,6 +118,7 @@ app.use((err: unknown, _req: Request, res: Response, next: NextFunction) => {
       "message" in err && typeof err.message === "string"
         ? err.message
         : "Database validation failed";
+
     res.status(400).json({ error: message });
     return;
   }

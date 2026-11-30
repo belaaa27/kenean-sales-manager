@@ -23,14 +23,14 @@ export class DailyWorkday
   extends Model<DailyWorkdayAttributes, DailyWorkdayCreationAttributes>
   implements DailyWorkdayAttributes
 {
-  public id!: number;
-  public work_date!: string;
-  public status!: WorkdayStatus;
-  public opened_at!: Date;
-  public closed_at!: Date | null;
-  public closing_notes!: string | null;
-  public readonly created_at!: Date;
-  public readonly updated_at!: Date;
+  declare id: number;
+  declare work_date: string;
+  declare status: WorkdayStatus;
+  declare opened_at: Date;
+  declare closed_at: Date | null;
+  declare closing_notes: string | null;
+  declare readonly created_at: Date;
+  declare readonly updated_at: Date;
 }
 
 DailyWorkday.init(
