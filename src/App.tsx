@@ -6,6 +6,7 @@ import { useOnlineStatus } from "./hooks/useOnlineStatus";
 import { CustomersPage } from "./pages/CustomersPage";
 import { LoginPage } from "./pages/LoginPage";
 import { ProductsPage } from "./pages/ProductsPage";
+import { WorkdaysPage } from "./pages/WorkdaysPage";
 import "./App.css";
 
 type NavKey =
@@ -19,7 +20,7 @@ type NavKey =
   | "reports"
   | "settings";
 
-type ActivePageKey = "dashboard" | "customers" | "products";
+type ActivePageKey = "dashboard" | "customers" | "products" | "workdays";
 
 interface NavItem {
   key: NavKey;
@@ -195,7 +196,7 @@ const NAV_ITEMS: NavItem[] = [
   {
     key: "workdays",
     label: "Workdays",
-    available: false,
+    available: true,
     icon: (
       <svg
         className="h-5 w-5 shrink-0"
@@ -439,7 +440,8 @@ function AuthenticatedWorkspace() {
       item.available &&
       (item.key === "dashboard" ||
         item.key === "customers" ||
-        item.key === "products")
+        item.key === "products" ||
+        item.key === "workdays")
     ) {
       setActivePage(item.key);
       setNavNotice(null);
@@ -458,19 +460,25 @@ function AuthenticatedWorkspace() {
       ? "Customers"
       : activePage === "products"
         ? "Products"
-        : "Dashboard";
+        : activePage === "workdays"
+          ? "Workday Management"
+          : "Dashboard";
   const pageBadge =
     activePage === "customers"
       ? "Directory"
       : activePage === "products"
         ? "Catalog"
-        : "Overview";
+        : activePage === "workdays"
+          ? "Workdays"
+          : "Overview";
   const pageDescription =
     activePage === "customers"
       ? "Customer accounts, business types, contact numbers, and notes"
       : activePage === "products"
         ? "Product catalog, base units, and configurable selling units"
-        : "Kenean's Personal Sales & Collection Manager";
+        : activePage === "workdays"
+          ? "Open, monitor, and close daily business workdays in Africa/Addis_Ababa"
+          : "Kenean's Personal Sales & Collection Manager";
 
   const renderNavList = (isCollapsedDesktop: boolean) => (
     <nav
@@ -947,6 +955,8 @@ function AuthenticatedWorkspace() {
             <CustomersPage />
           ) : activePage === "products" ? (
             <ProductsPage />
+          ) : activePage === "workdays" ? (
+            <WorkdaysPage />
           ) : (
             <>
               {/* 1. Welcome Banner Section */}
