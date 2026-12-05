@@ -3,6 +3,7 @@ import { OfflineBanner } from "./components/OfflineBanner";
 import { AuthProvider } from "./context/AuthContext.tsx";
 import { useAuth } from "./context/authContext";
 import { useOnlineStatus } from "./hooks/useOnlineStatus";
+import { CustomersPage } from "./pages/CustomersPage";
 import { LoginPage } from "./pages/LoginPage";
 import { ProductsPage } from "./pages/ProductsPage";
 import "./App.css";
@@ -18,7 +19,7 @@ type NavKey =
   | "reports"
   | "settings";
 
-type ActivePageKey = "dashboard" | "products";
+type ActivePageKey = "dashboard" | "customers" | "products";
 
 interface NavItem {
   key: NavKey;
@@ -129,7 +130,7 @@ const NAV_ITEMS: NavItem[] = [
   {
     key: "customers",
     label: "Customers",
-    available: false,
+    available: true,
     icon: (
       <svg
         className="h-5 w-5 shrink-0"
@@ -141,10 +142,10 @@ const NAV_ITEMS: NavItem[] = [
         strokeLinejoin="round"
         aria-hidden="true"
       >
-        <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
-        <circle cx="9" cy="7" r="4" />
-        <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
-        <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+        <path d="m7.5 4.27 9 5.15" />
+        <path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z" />
+        <path d="m3.3 7 8.7 5 8.7-5" />
+        <path d="M12 22V12" />
       </svg>
     ),
   },
@@ -436,7 +437,9 @@ function AuthenticatedWorkspace() {
   function handleNavClick(item: NavItem) {
     if (
       item.available &&
-      (item.key === "dashboard" || item.key === "products")
+      (item.key === "dashboard" ||
+        item.key === "customers" ||
+        item.key === "products")
     ) {
       setActivePage(item.key);
       setNavNotice(null);
@@ -450,12 +453,24 @@ function AuthenticatedWorkspace() {
   }
 
   const userInitials = getInitials(user.full_name, user.username);
-  const pageTitle = activePage === "products" ? "Products" : "Dashboard";
-  const pageBadge = activePage === "products" ? "Catalog" : "Overview";
+  const pageTitle =
+    activePage === "customers"
+      ? "Customers"
+      : activePage === "products"
+        ? "Products"
+        : "Dashboard";
+  const pageBadge =
+    activePage === "customers"
+      ? "Directory"
+      : activePage === "products"
+        ? "Catalog"
+        : "Overview";
   const pageDescription =
-    activePage === "products"
-      ? "Product catalog, base units, and configurable selling units"
-      : "Kenean's Personal Sales & Collection Manager";
+    activePage === "customers"
+      ? "Customer accounts, business types, contact numbers, and notes"
+      : activePage === "products"
+        ? "Product catalog, base units, and configurable selling units"
+        : "Kenean's Personal Sales & Collection Manager";
 
   const renderNavList = (isCollapsedDesktop: boolean) => (
     <nav
@@ -928,7 +943,9 @@ function AuthenticatedWorkspace() {
             </div>
           )}
 
-          {activePage === "products" ? (
+          {activePage === "customers" ? (
+            <CustomersPage />
+          ) : activePage === "products" ? (
             <ProductsPage />
           ) : (
             <>
@@ -1204,8 +1221,16 @@ function AuthenticatedWorkspace() {
                       </span>
                     </li>
                     <li className="flex items-center justify-between gap-2 rounded-xl border ks-border-subtle px-3.5 py-2.5">
+                      <span className="font-medium ks-text-primary">
+                        Customer Directory
+                      </span>
+                      <span className="rounded-full bg-emerald-500/15 px-2.5 py-0.5 font-semibold text-emerald-700 dark:text-emerald-300">
+                        Active
+                      </span>
+                    </li>
+                    <li className="flex items-center justify-between gap-2 rounded-xl border ks-border-subtle px-3.5 py-2.5">
                       <span className="font-medium ks-text-secondary">
-                        Customers, Workdays &amp; Stock
+                        Workdays &amp; Stock
                       </span>
                       <span className="ks-pill-neutral rounded-full px-2.5 py-0.5 font-medium">
                         In Progress

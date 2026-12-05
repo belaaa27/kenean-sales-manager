@@ -48,6 +48,32 @@ export interface UpdateProductUnitPayload {
   is_active?: boolean;
 }
 
+export interface Customer {
+  id: number;
+  name: string;
+  business_type: string;
+  phone: string | null;
+  notes: string | null;
+  is_active: boolean;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface CreateCustomerPayload {
+  name: string;
+  business_type: string;
+  phone?: string | null;
+  notes?: string | null;
+}
+
+export interface UpdateCustomerPayload {
+  name?: string;
+  business_type?: string;
+  phone?: string | null;
+  notes?: string | null;
+  is_active?: boolean;
+}
+
 interface ProductsListResponse {
   products: Product[];
 }
@@ -58,6 +84,14 @@ interface ProductSingleResponse {
 
 interface ProductUnitSingleResponse {
   unit: ProductUnit;
+}
+
+interface CustomersListResponse {
+  customers: Customer[];
+}
+
+interface CustomerSingleResponse {
+  customer: Customer;
 }
 
 const CATALOG_BASE_PATH = "/api/v1/catalog";
@@ -126,4 +160,44 @@ export async function updateProductUnit(
     },
   );
   return response.unit;
+}
+
+export async function getCustomers(
+  includeInactive = false,
+): Promise<Customer[]> {
+  const query = includeInactive ? "?includeInactive=true" : "";
+  const response = await apiRequest<CustomersListResponse>(
+    `${CATALOG_BASE_PATH}/customers${query}`,
+    {
+      method: "GET",
+    },
+  );
+  return Array.isArray(response.customers) ? response.customers : [];
+}
+
+export async function createCustomer(
+  data: CreateCustomerPayload,
+): Promise<Customer> {
+  const response = await apiRequest<CustomerSingleResponse>(
+    `${CATALOG_BASE_PATH}/customers`,
+    {
+      method: "POST",
+      body: data,
+    },
+  );
+  return response.customer;
+}
+
+export async function updateCustomer(
+  id: number,
+  data: UpdateCustomerPayload,
+): Promise<Customer> {
+  const response = await apiRequest<CustomerSingleResponse>(
+    `${CATALOG_BASE_PATH}/customers/${id}`,
+    {
+      method: "PATCH",
+      body: data,
+    },
+  );
+  return response.customer;
 }
