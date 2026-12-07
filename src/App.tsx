@@ -6,6 +6,7 @@ import { useOnlineStatus } from "./hooks/useOnlineStatus";
 import { CustomersPage } from "./pages/CustomersPage";
 import { LoginPage } from "./pages/LoginPage";
 import { ProductsPage } from "./pages/ProductsPage";
+import { StockPage } from "./pages/StockPage";
 import { WorkdaysPage } from "./pages/WorkdaysPage";
 import "./App.css";
 
@@ -20,7 +21,12 @@ type NavKey =
   | "reports"
   | "settings";
 
-type ActivePageKey = "dashboard" | "customers" | "products" | "workdays";
+type ActivePageKey =
+  | "dashboard"
+  | "customers"
+  | "products"
+  | "stock"
+  | "workdays";
 
 interface NavItem {
   key: NavKey;
@@ -175,7 +181,7 @@ const NAV_ITEMS: NavItem[] = [
   {
     key: "stock",
     label: "Stock Management",
-    available: false,
+    available: true,
     icon: (
       <svg
         className="h-5 w-5 shrink-0"
@@ -441,6 +447,7 @@ function AuthenticatedWorkspace() {
       (item.key === "dashboard" ||
         item.key === "customers" ||
         item.key === "products" ||
+        item.key === "stock" ||
         item.key === "workdays")
     ) {
       setActivePage(item.key);
@@ -460,25 +467,31 @@ function AuthenticatedWorkspace() {
       ? "Customers"
       : activePage === "products"
         ? "Products"
-        : activePage === "workdays"
-          ? "Workday Management"
-          : "Dashboard";
+        : activePage === "stock"
+          ? "Stock Management"
+          : activePage === "workdays"
+            ? "Workday Management"
+            : "Dashboard";
   const pageBadge =
     activePage === "customers"
       ? "Directory"
       : activePage === "products"
         ? "Catalog"
-        : activePage === "workdays"
-          ? "Workdays"
-          : "Overview";
+        : activePage === "stock"
+          ? "Stock"
+          : activePage === "workdays"
+            ? "Workdays"
+            : "Overview";
   const pageDescription =
     activePage === "customers"
       ? "Customer accounts, business types, contact numbers, and notes"
       : activePage === "products"
         ? "Product catalog, base units, and configurable selling units"
-        : activePage === "workdays"
-          ? "Open, monitor, and close daily business workdays in Africa/Addis_Ababa"
-          : "Kenean's Personal Sales & Collection Manager";
+        : activePage === "stock"
+          ? "Workday base-unit stock overview, physical-return reconciliation, and movements"
+          : activePage === "workdays"
+            ? "Open, monitor, and close daily business workdays in Africa/Addis_Ababa"
+            : "Kenean's Personal Sales & Collection Manager";
 
   const renderNavList = (isCollapsedDesktop: boolean) => (
     <nav
@@ -955,6 +968,8 @@ function AuthenticatedWorkspace() {
             <CustomersPage />
           ) : activePage === "products" ? (
             <ProductsPage />
+          ) : activePage === "stock" ? (
+            <StockPage />
           ) : activePage === "workdays" ? (
             <WorkdaysPage />
           ) : (
