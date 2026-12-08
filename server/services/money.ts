@@ -4,6 +4,9 @@ export interface DecimalInstance {
   plus(value: string | number | DecimalInstance): DecimalInstance;
   minus(value: string | number | DecimalInstance): DecimalInstance;
   times(value: string | number | DecimalInstance): DecimalInstance;
+  lt(value: string | number | DecimalInstance): boolean;
+  lte(value: string | number | DecimalInstance): boolean;
+  gt(value: string | number | DecimalInstance): boolean;
   toDecimalPlaces(
     decimalPlaces: number,
     roundingMode?: number,

@@ -4,6 +4,8 @@ import {
   DailyWorkday,
   Product,
   ProductUnit,
+  Sale,
+  SaleItem,
   StockMovement,
   StockReconciliation,
   recordAuditLog,
@@ -24,20 +26,40 @@ import {
 import { ServiceError } from "./catalogService.js";
 
 /**
- * Encapsulated hook for sold base-unit quantity on a workday.
- * Milestone 2 has no sales/sale_items tables yet, so this deterministically returns "0.000".
- * Milestone 3 will replace the body with SUM(sale_items.base_qty_deducted) without changing
- * reconciliation equations.
+ * Aggregates base_qty_deducted from sale_items belonging to RECORDED (non-voided)
+ * sales for the specified workday and product. Never creates StockMovement rows.
  */
 export async function getSoldBaseQtyForWorkday(
-  _workdayId: number,
-  _productId: number,
-  _transaction?: Transaction,
+  workdayId: number,
+  productId: number,
+  transaction?: Transaction,
 ): Promise<string> {
-  void _workdayId;
-  void _productId;
-  void _transaction;
-  return "0.000";
+  const soldItems = await SaleItem.findAll({
+    where: { product_id: productId },
+    include: [
+      {
+        model: Sale,
+        as: "sale",
+        required: true,
+        where: {
+          workday_id: workdayId,
+          sale_status: "RECORDED",
+        },
+        attributes: [],
+      },
+    ],
+    attributes: ["base_qty_deducted"],
+    transaction,
+  });
+
+  if (soldItems.length === 0) {
+    return "0.000";
+  }
+
+  return formatQty(
+    addDecimals(soldItems.map((item) => item.base_qty_deducted)),
+    3,
+  );
 }
 
 function parsePositiveQty(value: string | number, fieldName: string): string {
@@ -386,14 +408,31 @@ export async function getWorkdayStockSummary(
     throw new ServiceError("Workday not found", 404);
   }
 
-  const [movements, reconciliations] = await Promise.all([
+  const [movements, reconciliations, recordedSaleItems] = await Promise.all([
     StockMovement.findAll({ where: { workday_id: workdayId } }),
     StockReconciliation.findAll({ where: { workday_id: workdayId } }),
+    SaleItem.findAll({
+      where: { workday_id: undefined } as never,
+      include: [
+        {
+          model: Sale,
+          as: "sale",
+          required: true,
+          where: {
+            workday_id: workdayId,
+            sale_status: "RECORDED",
+          },
+          attributes: [],
+        },
+      ],
+      attributes: ["product_id"],
+    }),
   ]);
 
   const productIds = new Set<number>();
   for (const m of movements) productIds.add(m.product_id);
   for (const r of reconciliations) productIds.add(r.product_id);
+  for (const si of recordedSaleItems) productIds.add(si.product_id);
 
   if (productIds.size === 0) {
     return [];
@@ -620,26 +659,42 @@ export async function closeWorkday(
       throw new ServiceError("Workday is already CLOSED", 409);
     }
 
-    const [movements, reconciliations] = await Promise.all([
+    const [movements, reconciliations, recordedSaleItems] = await Promise.all([
       StockMovement.findAll({ where: { workday_id: workday.id }, transaction }),
       StockReconciliation.findAll({
         where: { workday_id: workday.id },
         lock: transaction.LOCK.UPDATE,
         transaction,
       }),
+      SaleItem.findAll({
+        include: [
+          {
+            model: Sale,
+            as: "sale",
+            required: true,
+            where: {
+              workday_id: workday.id,
+              sale_status: "RECORDED",
+            },
+            attributes: [],
+          },
+        ],
+        attributes: ["product_id"],
+        transaction,
+      }),
     ]);
 
+    // Union of products with stock movements, reconciliations, or RECORDED sales
     const activeProductIds = new Set<number>();
     for (const m of movements) activeProductIds.add(m.product_id);
     for (const r of reconciliations) activeProductIds.add(r.product_id);
+    for (const si of recordedSaleItems) activeProductIds.add(si.product_id);
 
     const reconByProduct = new Map<number, StockReconciliation>();
     for (const r of reconciliations) {
       reconByProduct.set(r.product_id, r);
     }
 
-    // Verify every product touched on this workday has a reconciliation snapshot
-    // and refresh totals in case movements were added after physical return entry.
     for (const productId of activeProductIds) {
       const recon = reconByProduct.get(productId);
       if (!recon) {
