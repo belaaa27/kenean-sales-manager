@@ -1,5 +1,17 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { OfflineBanner } from "./components/OfflineBanner";
+import { SalesCollectionsWorkspace } from "./components/salesCollections/SalesCollectionsWorkspace";
+import type {
+  SelectableCustomer,
+  SelectableProduct,
+} from "./components/salesCollections/SalesPanel";
 import { AuthProvider } from "./context/AuthContext.tsx";
 import { useAuth } from "./context/authContext";
 import { useOnlineStatus } from "./hooks/useOnlineStatus";
@@ -23,6 +35,8 @@ type NavKey =
 
 type ActivePageKey =
   | "dashboard"
+  | "sales"
+  | "collections"
   | "customers"
   | "products"
   | "stock"
@@ -37,6 +51,12 @@ interface NavItem {
 
 type ThemeMode = "light" | "dark";
 type AppearanceMode = "premium" | "standard";
+
+interface WorkdaySummary {
+  id: number;
+  workday_date: string;
+  status: string;
+}
 
 const THEME_STORAGE_KEY = "kenean.ui.theme";
 const APPEARANCE_STORAGE_KEY = "kenean.ui.appearance";
@@ -69,6 +89,21 @@ function readStoredAppearance(): AppearanceMode {
     : "premium";
 }
 
+async function fetchJsonWithSession<T>(path: string): Promise<T> {
+  const response = await fetch(`/api/v1${path}`, {
+    credentials: "include",
+  });
+  const payload = (await response.json().catch(() => null)) as {
+    error?: string;
+  } | null;
+  if (!response.ok) {
+    throw new Error(
+      payload?.error || `Request failed with status ${response.status}`,
+    );
+  }
+  return payload as T;
+}
+
 const NAV_ITEMS: NavItem[] = [
   {
     key: "dashboard",
@@ -95,7 +130,7 @@ const NAV_ITEMS: NavItem[] = [
   {
     key: "sales",
     label: "Sales",
-    available: false,
+    available: true,
     icon: (
       <svg
         className="h-5 w-5 shrink-0"
@@ -116,7 +151,7 @@ const NAV_ITEMS: NavItem[] = [
   {
     key: "collections",
     label: "Collections",
-    available: false,
+    available: true,
     icon: (
       <svg
         className="h-5 w-5 shrink-0"
@@ -358,7 +393,95 @@ function AuthenticatedWorkspace() {
   const [appearance, setAppearance] =
     useState<AppearanceMode>(readStoredAppearance);
 
+  const [workdays, setWorkdays] = useState<WorkdaySummary[]>([]);
+  const [selectedWorkdayId, setSelectedWorkdayId] = useState<number | null>(
+    null,
+  );
+  const [customers, setCustomers] = useState<SelectableCustomer[]>([]);
+  const [products, setProducts] = useState<SelectableProduct[]>([]);
+  const [contextLoading, setContextLoading] = useState(false);
+  const [contextError, setContextError] = useState<string | null>(null);
+
   const userMenuRef = useRef<HTMLDivElement | null>(null);
+
+  const openWorkdayId = useMemo(() => {
+    const open = workdays.find((w) => w.status === "OPEN");
+    return open ? open.id : null;
+  }, [workdays]);
+
+  const runSalesCollectionsContextLoad = useCallback(
+    (isCancelled: () => boolean) => {
+      void Promise.resolve().then(async () => {
+        if (isCancelled()) return;
+        setContextLoading(true);
+        setContextError(null);
+        try {
+          const [workdaysRes, customersRes, productsRes] = await Promise.all([
+            fetchJsonWithSession<{ workdays?: WorkdaySummary[] }>("/workdays"),
+            fetchJsonWithSession<{ customers?: SelectableCustomer[] }>(
+              "/customers",
+            ),
+            fetchJsonWithSession<{ products?: SelectableProduct[] }>(
+              "/products",
+            ),
+          ]);
+          if (isCancelled()) return;
+
+          const fetchedWorkdays = Array.isArray(workdaysRes.workdays)
+            ? workdaysRes.workdays
+            : [];
+          const fetchedCustomers = Array.isArray(customersRes.customers)
+            ? customersRes.customers
+            : [];
+          const fetchedProducts = Array.isArray(productsRes.products)
+            ? productsRes.products
+            : [];
+
+          setWorkdays(fetchedWorkdays);
+          setCustomers(fetchedCustomers);
+          setProducts(fetchedProducts);
+
+          setSelectedWorkdayId((prev) => {
+            if (prev && fetchedWorkdays.some((w) => w.id === prev)) {
+              return prev;
+            }
+            const openWorkday = fetchedWorkdays.find(
+              (w) => w.status === "OPEN",
+            );
+            if (openWorkday) return openWorkday.id;
+            return fetchedWorkdays[0] ? fetchedWorkdays[0].id : null;
+          });
+        } catch (err) {
+          if (!isCancelled()) {
+            setContextError(
+              err instanceof Error
+                ? err.message
+                : "Failed to load workdays, customers, and products",
+            );
+          }
+        } finally {
+          if (!isCancelled()) {
+            setContextLoading(false);
+          }
+        }
+      });
+    },
+    [],
+  );
+
+  const refreshSalesCollectionsContext = useCallback(() => {
+    runSalesCollectionsContextLoad(() => false);
+  }, [runSalesCollectionsContextLoad]);
+
+  useEffect(() => {
+    if (!user) return;
+    if (activePage !== "sales" && activePage !== "collections") return;
+    let cancelled = false;
+    runSalesCollectionsContextLoad(() => cancelled);
+    return () => {
+      cancelled = true;
+    };
+  }, [user, activePage, runSalesCollectionsContextLoad]);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -445,6 +568,8 @@ function AuthenticatedWorkspace() {
     if (
       item.available &&
       (item.key === "dashboard" ||
+        item.key === "sales" ||
+        item.key === "collections" ||
         item.key === "customers" ||
         item.key === "products" ||
         item.key === "stock" ||
@@ -461,37 +586,52 @@ function AuthenticatedWorkspace() {
     setMobileNavOpen(false);
   }
 
+  const isSalesCollectionsActive =
+    activePage === "sales" || activePage === "collections";
+
   const userInitials = getInitials(user.full_name, user.username);
   const pageTitle =
-    activePage === "customers"
-      ? "Customers"
-      : activePage === "products"
-        ? "Products"
-        : activePage === "stock"
-          ? "Stock Management"
-          : activePage === "workdays"
-            ? "Workday Management"
-            : "Dashboard";
+    activePage === "sales"
+      ? "Sales & Collections"
+      : activePage === "collections"
+        ? "Collections & Settlement"
+        : activePage === "customers"
+          ? "Customers"
+          : activePage === "products"
+            ? "Products"
+            : activePage === "stock"
+              ? "Stock Management"
+              : activePage === "workdays"
+                ? "Workday Management"
+                : "Dashboard";
   const pageBadge =
-    activePage === "customers"
-      ? "Directory"
-      : activePage === "products"
-        ? "Catalog"
-        : activePage === "stock"
-          ? "Stock"
-          : activePage === "workdays"
-            ? "Workdays"
-            : "Overview";
+    activePage === "sales"
+      ? "Sales"
+      : activePage === "collections"
+        ? "Collections"
+        : activePage === "customers"
+          ? "Directory"
+          : activePage === "products"
+            ? "Catalog"
+            : activePage === "stock"
+              ? "Stock"
+              : activePage === "workdays"
+                ? "Workdays"
+                : "Overview";
   const pageDescription =
-    activePage === "customers"
-      ? "Customer accounts, business types, contact numbers, and notes"
-      : activePage === "products"
-        ? "Product catalog, base units, and configurable selling units"
-        : activePage === "stock"
-          ? "Workday base-unit stock overview, physical-return reconciliation, and movements"
-          : activePage === "workdays"
-            ? "Open, monitor, and close daily business workdays in Africa/Addis_Ababa"
-            : "Kenean's Personal Sales & Collection Manager";
+    activePage === "sales"
+      ? "Record sales, customer payments, personal contributions, admin remittances, and settlements"
+      : activePage === "collections"
+        ? "Customer payments, personal contribution recovery, admin remittances, and daily settlement"
+        : activePage === "customers"
+          ? "Customer accounts, business types, contact numbers, and notes"
+          : activePage === "products"
+            ? "Product catalog, base units, and configurable selling units"
+            : activePage === "stock"
+              ? "Workday base-unit stock overview, physical-return reconciliation, and movements"
+              : activePage === "workdays"
+                ? "Open, monitor, and close daily business workdays in Africa/Addis_Ababa"
+                : "Kenean's Personal Sales & Collection Manager";
 
   const renderNavList = (isCollapsedDesktop: boolean) => (
     <nav
@@ -972,6 +1112,57 @@ function AuthenticatedWorkspace() {
             <StockPage />
           ) : activePage === "workdays" ? (
             <WorkdaysPage />
+          ) : isSalesCollectionsActive ? (
+            <div className="space-y-4">
+              <div className="ks-surface-card flex flex-wrap items-center justify-between gap-3 rounded-2xl px-4 py-3">
+                <div className="flex flex-wrap items-center gap-3 text-xs">
+                  <span className="font-semibold ks-text-primary">
+                    Open Workday: {openWorkdayId ? `#${openWorkdayId}` : "None"}
+                  </span>
+                  <label className="flex items-center gap-2 ks-text-secondary">
+                    <span>Selected Workday:</span>
+                    <select
+                      value={selectedWorkdayId ? String(selectedWorkdayId) : ""}
+                      onChange={(e) =>
+                        setSelectedWorkdayId(
+                          e.target.value ? Number(e.target.value) : null,
+                        )
+                      }
+                      className="rounded-lg border ks-border-subtle bg-transparent px-2.5 py-1 text-xs font-medium ks-text-primary"
+                    >
+                      <option value="">All / None</option>
+                      {workdays.map((w) => (
+                        <option key={w.id} value={String(w.id)}>
+                          #{w.id} — {w.workday_date} ({w.status})
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => refreshSalesCollectionsContext()}
+                  disabled={contextLoading}
+                  className="rounded-lg border ks-border-subtle px-3 py-1.5 text-xs font-medium ks-text-secondary hover:bg-slate-500/10 disabled:opacity-50"
+                >
+                  {contextLoading ? "Refreshing..." : "Refresh Context"}
+                </button>
+              </div>
+
+              {contextError && (
+                <p className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs text-rose-800">
+                  {contextError}
+                </p>
+              )}
+
+              <SalesCollectionsWorkspace
+                openWorkdayId={openWorkdayId}
+                selectedWorkdayId={selectedWorkdayId}
+                customers={customers}
+                products={products}
+              />
+            </div>
           ) : (
             <>
               {/* 1. Welcome Banner Section */}

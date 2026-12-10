@@ -32,9 +32,12 @@ import {
   configureWorkdayFinancialDeadline,
   finalizeWorkdayFinancialSettlement,
 } from "../services/financialSettlementService.js";
-import type {
-  PaymentAllocationType,
-  PaymentTransferMethod,
+import {
+  CustomerPayment,
+  PersonalContribution,
+  Sale,
+  type PaymentAllocationType,
+  type PaymentTransferMethod,
 } from "../models/index.js";
 
 const router = Router();
@@ -85,6 +88,40 @@ function parseOptionalPositiveInt(raw: unknown, label: string): number | null {
     return null;
   }
   return parsePositiveInt(raw, label);
+}
+
+function parseOptionalFilterPositiveInt(
+  raw: unknown,
+  label: string,
+): number | undefined {
+  if (raw === undefined || raw === null || raw === "") {
+    return undefined;
+  }
+  return parsePositiveInt(raw, label);
+}
+
+function parseListLimit(raw: unknown): number {
+  if (raw === undefined || raw === null || raw === "") {
+    return 50;
+  }
+  const normalized = Array.isArray(raw)
+    ? raw.length === 1
+      ? raw[0]
+      : undefined
+    : raw;
+  const parsed = Number(normalized);
+  if (
+    normalized === undefined ||
+    normalized === null ||
+    normalized === "" ||
+    typeof normalized === "boolean" ||
+    !Number.isInteger(parsed) ||
+    parsed <= 0 ||
+    parsed > 200
+  ) {
+    throw new ServiceError("limit must be an integer between 1 and 200", 400);
+  }
+  return parsed;
 }
 
 function parseDecimalInput(raw: unknown, label: string): string | number {
@@ -158,6 +195,44 @@ function parseMethod(raw: unknown, label: string): PaymentTransferMethod {
 // ============================================================================
 // SALES
 // ============================================================================
+
+router.get(
+  "/sales",
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const userId = getAuthenticatedUserId(req);
+      const workdayId = parseOptionalFilterPositiveInt(
+        req.query.workdayId,
+        "workdayId",
+      );
+      const customerId = parseOptionalFilterPositiveInt(
+        req.query.customerId,
+        "customerId",
+      );
+      const limit = parseListLimit(req.query.limit);
+
+      const where: Record<string, unknown> = {
+        recorded_by_user_id: userId,
+      };
+      if (workdayId !== undefined) {
+        where.workday_id = workdayId;
+      }
+      if (customerId !== undefined) {
+        where.customer_id = customerId;
+      }
+
+      const sales = await Sale.findAll({
+        where,
+        order: [["id", "DESC"]],
+        limit,
+      });
+
+      res.status(200).json({ sales });
+    } catch (err) {
+      next(err);
+    }
+  },
+);
 
 router.post(
   "/sales",
@@ -276,6 +351,44 @@ router.post(
 // CUSTOMER PAYMENTS & ALLOCATIONS
 // ============================================================================
 
+router.get(
+  "/customer-payments",
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const userId = getAuthenticatedUserId(req);
+      const customerId = parseOptionalFilterPositiveInt(
+        req.query.customerId,
+        "customerId",
+      );
+      const receivedWorkdayId = parseOptionalFilterPositiveInt(
+        req.query.receivedWorkdayId,
+        "receivedWorkdayId",
+      );
+      const limit = parseListLimit(req.query.limit);
+
+      const where: Record<string, unknown> = {
+        recorded_by_user_id: userId,
+      };
+      if (customerId !== undefined) {
+        where.customer_id = customerId;
+      }
+      if (receivedWorkdayId !== undefined) {
+        where.received_workday_id = receivedWorkdayId;
+      }
+
+      const payments = await CustomerPayment.findAll({
+        where,
+        order: [["id", "DESC"]],
+        limit,
+      });
+
+      res.status(200).json({ payments });
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
 router.post(
   "/customer-payments",
   async (req: Request, res: Response, next: NextFunction) => {
@@ -391,6 +504,48 @@ router.get(
 // ============================================================================
 // PERSONAL CONTRIBUTIONS & RECOVERY / DEBT
 // ============================================================================
+
+router.get(
+  "/personal-contributions",
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const userId = getAuthenticatedUserId(req);
+      const customerId = parseOptionalFilterPositiveInt(
+        req.query.customerId,
+        "customerId",
+      );
+      const workdayId = parseOptionalFilterPositiveInt(
+        req.query.workdayId,
+        "workdayId",
+      );
+      const saleId = parseOptionalFilterPositiveInt(req.query.saleId, "saleId");
+      const limit = parseListLimit(req.query.limit);
+
+      const where: Record<string, unknown> = {
+        recorded_by_user_id: userId,
+      };
+      if (customerId !== undefined) {
+        where.customer_id = customerId;
+      }
+      if (workdayId !== undefined) {
+        where.workday_id = workdayId;
+      }
+      if (saleId !== undefined) {
+        where.sale_id = saleId;
+      }
+
+      const contributions = await PersonalContribution.findAll({
+        where,
+        order: [["id", "DESC"]],
+        limit,
+      });
+
+      res.status(200).json({ contributions });
+    } catch (err) {
+      next(err);
+    }
+  },
+);
 
 router.post(
   "/personal-contributions",
