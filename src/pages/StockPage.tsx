@@ -1136,23 +1136,6 @@ export function StockPage() {
                   </span>
                 </div>
 
-                {/* Note on sold_base_qty placeholder */}
-                <div
-                  role="note"
-                  className="ks-surface-card rounded-2xl border-l-4 border-l-emerald-600 px-4 py-3 text-xs leading-relaxed ks-text-secondary"
-                >
-                  <span className="font-semibold ks-text-primary">
-                    Sales milestone note:
-                  </span>{" "}
-                  Sold base quantities (
-                  <code className="font-mono">sold_base_qty</code>) currently
-                  reflect a <span className="font-semibold">0.000</span>{" "}
-                  placeholder until the Sales milestone is connected. Products
-                  absent from the reconciliation response are shown as having no
-                  recorded stock activity for this workday rather than zero
-                  stock.
-                </div>
-
                 {/* Filter Bar */}
                 <div className="ks-surface-card rounded-2xl p-4 sm:p-5">
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-12 lg:items-end">
@@ -1584,9 +1567,7 @@ export function StockPage() {
                                   </dd>
                                 </div>
                                 <div className="rounded-lg border ks-border-subtle p-2.5">
-                                  <dt className="ks-text-muted">
-                                    Sold (Placeholder)
-                                  </dt>
+                                  <dt className="ks-text-muted">Sold</dt>
                                   <dd className="mt-0.5 font-mono ks-text-secondary">
                                     {s.sold_base_qty}
                                   </dd>

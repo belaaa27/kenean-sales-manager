@@ -35,6 +35,39 @@ interface DraftAllocationRow {
   allocatedAmount: string;
 }
 
+const fieldControlStyle = {
+  backgroundColor: "var(--surface)",
+  borderColor: "var(--border-color)",
+  color: "var(--text-primary)",
+  borderRadius: "var(--radius-control)",
+} as const;
+
+const readOnlyControlStyle = {
+  backgroundColor: "var(--surface-muted)",
+  borderColor: "var(--border-color)",
+  color: "var(--text-secondary)",
+  borderRadius: "var(--radius-control)",
+} as const;
+
+const nestedPanelStyle = {
+  backgroundColor: "var(--surface-muted)",
+  borderColor: "var(--border-color)",
+  borderRadius: "var(--radius-control)",
+} as const;
+
+const primaryActionButtonStyle = {
+  backgroundColor: "var(--brand)",
+  color: "#ffffff",
+  borderRadius: "var(--radius-control)",
+} as const;
+
+const dangerActionButtonStyle = {
+  backgroundColor: "color-mix(in srgb, var(--danger) 12%, var(--surface))",
+  borderColor: "color-mix(in srgb, var(--danger) 35%, var(--border-color))",
+  color: "var(--danger)",
+  borderRadius: "var(--radius-control)",
+} as const;
+
 function createAllocationRow(
   allocationType: PaymentAllocationType = "SALE_UNCOVERED",
 ): DraftAllocationRow {
@@ -296,49 +329,60 @@ export function CustomerPaymentsPanel({
   };
 
   return (
-    <section className="space-y-6 rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+    <section className="ks-surface-card space-y-6 rounded-2xl p-5">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b ks-border-subtle pb-3">
         <div>
-          <h2 className="text-lg font-semibold text-slate-900">
-            Customer Payments & Debt to Kenean
+          <h2 className="text-lg font-semibold ks-text-primary">
+            Customer Payments &amp; Debt to Kenean
           </h2>
-          <p className="text-xs text-slate-500">
+          <p className="text-xs ks-text-muted">
             Record payments received by Kenean and allocate 100% across
             uncovered sales and personal contribution recoveries. Customer debt
             owed to Kenean is distinct from company sales obligations.
           </p>
         </div>
-        <span className="rounded bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700">
+        <span className="ks-pill-neutral rounded-full px-2.5 py-1 text-xs font-medium">
           Idempotency Key Active
         </span>
       </div>
 
       {debtSummary && (
-        <div className="grid gap-3 rounded-md border border-amber-200 bg-amber-50/50 p-3 text-xs sm:grid-cols-3">
+        <div
+          style={{
+            backgroundColor:
+              "color-mix(in srgb, var(--warning) 10%, var(--surface))",
+            borderColor:
+              "color-mix(in srgb, var(--warning) 35%, var(--border-color))",
+            borderRadius: "var(--radius-control)",
+          }}
+          className="grid gap-3 border p-3 text-xs sm:grid-cols-3"
+        >
           <div>
-            <span className="text-slate-600">Active Personal Contributed:</span>{" "}
-            <strong className="text-slate-900">
+            <span className="ks-text-secondary">
+              Active Personal Contributed:
+            </span>{" "}
+            <strong className="ks-text-primary">
               {debtSummary.total_active_contributed} ETB
             </strong>
           </div>
           <div>
-            <span className="text-slate-600">Recovered by Kenean:</span>{" "}
-            <strong className="text-slate-900">
+            <span className="ks-text-secondary">Recovered by Kenean:</span>{" "}
+            <strong className="ks-text-primary">
               {debtSummary.total_recovered} ETB
             </strong>
           </div>
           <div>
-            <span className="text-slate-600">
+            <span className="ks-text-secondary">
               Customer Debt Owed to Kenean:
             </span>{" "}
-            <strong className="text-amber-950">
+            <strong style={{ color: "var(--warning)" }}>
               {debtSummary.customer_debt_owed_to_kenean} ETB
             </strong>
           </div>
         </div>
       )}
       {loadingDebt && (
-        <p className="text-xs text-slate-500">
+        <p className="text-xs ks-text-muted">
           Loading customer debt summary...
         </p>
       )}
@@ -346,13 +390,14 @@ export function CustomerPaymentsPanel({
       <form onSubmit={handleSubmitPayment} className="space-y-4">
         <div className="grid gap-4 sm:grid-cols-3">
           <div>
-            <label className="block text-xs font-medium text-slate-700">
+            <label className="block text-xs font-medium ks-text-secondary">
               Customer
             </label>
             <select
               value={effectiveCustomerId}
               onChange={(e) => setSelectedCustomerId(e.target.value)}
-              className="mt-1 w-full rounded border border-slate-300 px-3 py-2 text-sm"
+              style={fieldControlStyle}
+              className="mt-1 w-full border px-3 py-2 text-sm"
             >
               <option value="">Select customer...</option>
               {activeCustomers.map((c) => (
@@ -364,7 +409,7 @@ export function CustomerPaymentsPanel({
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-700">
+            <label className="block text-xs font-medium ks-text-secondary">
               Payment Method
             </label>
             <select
@@ -372,7 +417,8 @@ export function CustomerPaymentsPanel({
               onChange={(e) =>
                 setPaymentMethod(e.target.value as PaymentTransferMethod)
               }
-              className="mt-1 w-full rounded border border-slate-300 px-3 py-2 text-sm"
+              style={fieldControlStyle}
+              className="mt-1 w-full border px-3 py-2 text-sm"
             >
               <option value="CASH">CASH</option>
               <option value="MOBILE_MONEY">MOBILE_MONEY</option>
@@ -382,7 +428,7 @@ export function CustomerPaymentsPanel({
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-700">
+            <label className="block text-xs font-medium ks-text-secondary">
               Payment Amount (ETB)
             </label>
             <input
@@ -391,14 +437,15 @@ export function CustomerPaymentsPanel({
               value={amount}
               onChange={(e) => setAmount(e.target.value)}
               placeholder="0.00"
-              className="mt-1 w-full rounded border border-slate-300 px-3 py-2 text-sm"
+              style={fieldControlStyle}
+              className="mt-1 w-full border px-3 py-2 text-sm"
             />
           </div>
         </div>
 
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
-            <label className="block text-xs font-medium text-slate-700">
+            <label className="block text-xs font-medium ks-text-secondary">
               Reference Note (Optional)
             </label>
             <input
@@ -406,25 +453,27 @@ export function CustomerPaymentsPanel({
               value={referenceNote}
               onChange={(e) => setReferenceNote(e.target.value)}
               placeholder="Receipt or transfer note"
-              className="mt-1 w-full rounded border border-slate-300 px-3 py-2 text-sm"
+              style={fieldControlStyle}
+              className="mt-1 w-full border px-3 py-2 text-sm"
             />
           </div>
           <div>
-            <label className="block text-xs font-medium text-slate-700">
+            <label className="block text-xs font-medium ks-text-secondary">
               Idempotency Key (Reused Across Retries)
             </label>
             <input
               type="text"
               readOnly
               value={idempotencyKey}
-              className="mt-1 w-full rounded border border-slate-200 bg-slate-50 px-3 py-2 font-mono text-xs text-slate-600"
+              style={readOnlyControlStyle}
+              className="mt-1 w-full border px-3 py-2 font-mono text-xs"
             />
           </div>
         </div>
 
         <div className="space-y-2">
           <div className="flex items-center justify-between">
-            <h3 className="text-sm font-medium text-slate-800">
+            <h3 className="text-sm font-medium ks-text-primary">
               Payment Allocations (Must Equal Full Payment Amount)
             </h3>
             <button
@@ -435,7 +484,8 @@ export function CustomerPaymentsPanel({
                   createAllocationRow("PERSONAL_CONTRIBUTION_RECOVERY"),
                 ])
               }
-              className="rounded border border-slate-300 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
+              style={fieldControlStyle}
+              className="border px-2.5 py-1 text-xs font-medium ks-text-secondary"
             >
               + Add Allocation
             </button>
@@ -444,10 +494,11 @@ export function CustomerPaymentsPanel({
           {allocations.map((row, idx) => (
             <div
               key={row.key}
-              className="grid gap-3 rounded border border-slate-200 bg-slate-50/60 p-3 sm:grid-cols-4"
+              style={nestedPanelStyle}
+              className="grid gap-3 border p-3 sm:grid-cols-4"
             >
               <div>
-                <label className="block text-xs text-slate-600">
+                <label className="block text-xs ks-text-secondary">
                   Allocation #{idx + 1} Type
                 </label>
                 <select
@@ -466,7 +517,8 @@ export function CustomerPaymentsPanel({
                       ),
                     )
                   }
-                  className="mt-1 w-full rounded border border-slate-300 bg-white px-2.5 py-1.5 text-sm"
+                  style={fieldControlStyle}
+                  className="mt-1 w-full border px-2.5 py-1.5 text-sm"
                 >
                   <option value="SALE_UNCOVERED">SALE_UNCOVERED</option>
                   <option value="PERSONAL_CONTRIBUTION_RECOVERY">
@@ -476,7 +528,7 @@ export function CustomerPaymentsPanel({
               </div>
 
               <div>
-                <label className="block text-xs text-slate-600">
+                <label className="block text-xs ks-text-secondary">
                   {row.allocationType === "SALE_UNCOVERED"
                     ? "Sale ID"
                     : "Personal Contribution ID"}
@@ -495,12 +547,13 @@ export function CustomerPaymentsPanel({
                     )
                   }
                   placeholder="ID"
-                  className="mt-1 w-full rounded border border-slate-300 bg-white px-2.5 py-1.5 text-sm"
+                  style={fieldControlStyle}
+                  className="mt-1 w-full border px-2.5 py-1.5 text-sm"
                 />
               </div>
 
               <div>
-                <label className="block text-xs text-slate-600">
+                <label className="block text-xs ks-text-secondary">
                   Allocated Amount (ETB)
                 </label>
                 <input
@@ -517,7 +570,8 @@ export function CustomerPaymentsPanel({
                     )
                   }
                   placeholder="0.00"
-                  className="mt-1 w-full rounded border border-slate-300 bg-white px-2.5 py-1.5 text-sm"
+                  style={fieldControlStyle}
+                  className="mt-1 w-full border px-2.5 py-1.5 text-sm"
                 />
               </div>
 
@@ -530,7 +584,8 @@ export function CustomerPaymentsPanel({
                         prev.filter((item) => item.key !== row.key),
                       )
                     }
-                    className="rounded border border-rose-200 px-2.5 py-1.5 text-xs text-rose-700 hover:bg-rose-50"
+                    style={dangerActionButtonStyle}
+                    className="border px-2.5 py-1.5 text-xs"
                   >
                     Remove
                   </button>
@@ -539,14 +594,18 @@ export function CustomerPaymentsPanel({
             </div>
           ))}
 
-          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-700">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs ks-text-secondary">
             <span>
               Allocated Sum (est.):{" "}
-              <strong>{allocatedPreviewSum.toFixed(2)} ETB</strong>
+              <strong className="ks-text-primary">
+                {allocatedPreviewSum.toFixed(2)} ETB
+              </strong>
             </span>
             <span>
               Payment Amount (est.):{" "}
-              <strong>{paymentPreviewAmount.toFixed(2)} ETB</strong>
+              <strong className="ks-text-primary">
+                {paymentPreviewAmount.toFixed(2)} ETB
+              </strong>
             </span>
           </div>
         </div>
@@ -554,36 +613,69 @@ export function CustomerPaymentsPanel({
         <button
           type="submit"
           disabled={submitting || !openWorkdayId}
-          className="rounded bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+          style={primaryActionButtonStyle}
+          className="px-4 py-2 text-sm font-medium transition-opacity hover:opacity-90 disabled:opacity-50"
         >
           {submitting ? "Recording Payment..." : "Record Customer Payment"}
         </button>
 
         {formError && (
-          <p className="rounded border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-800">
+          <p
+            style={{
+              backgroundColor:
+                "color-mix(in srgb, var(--danger) 10%, var(--surface))",
+              borderColor:
+                "color-mix(in srgb, var(--danger) 35%, var(--border-color))",
+              color: "var(--danger)",
+              borderRadius: "var(--radius-control)",
+            }}
+            className="border px-3 py-2 text-sm"
+          >
             {formError}
           </p>
         )}
         {formSuccess && (
-          <p className="rounded border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
+          <p
+            style={{
+              backgroundColor: "var(--brand-soft)",
+              borderColor:
+                "color-mix(in srgb, var(--success) 35%, var(--border-color))",
+              color: "var(--success)",
+              borderRadius: "var(--radius-control)",
+            }}
+            className="border px-3 py-2 text-sm"
+          >
             {formSuccess}
           </p>
         )}
       </form>
 
-      <div className="grid gap-4 border-t border-slate-200 pt-4 lg:grid-cols-2">
+      <div className="grid gap-4 border-t ks-border-subtle pt-4 lg:grid-cols-2">
         <div className="space-y-2">
-          <h3 className="text-sm font-semibold text-slate-800">
+          <h3 className="text-sm font-semibold ks-text-primary">
             Recent Customer Payments
           </h3>
           {loadingPayments ? (
-            <p className="text-xs text-slate-500">Loading payments...</p>
+            <p className="text-xs ks-text-muted">Loading payments...</p>
           ) : payments.length === 0 ? (
-            <p className="text-xs text-slate-500">No payments recorded.</p>
+            <p className="text-xs ks-text-muted">No payments recorded.</p>
           ) : (
-            <div className="max-h-56 overflow-auto rounded border border-slate-200">
-              <table className="min-w-full divide-y divide-slate-200 text-xs">
-                <thead className="bg-slate-50 text-left text-slate-600">
+            <div
+              style={{
+                borderColor: "var(--border-color)",
+                borderRadius: "var(--radius-control)",
+              }}
+              className="max-h-56 overflow-auto border"
+            >
+              <table className="min-w-full text-xs">
+                <thead
+                  style={{
+                    backgroundColor: "var(--surface-muted)",
+                    color: "var(--text-secondary)",
+                    borderBottomColor: "var(--border-color)",
+                  }}
+                  className="border-b text-left"
+                >
                   <tr>
                     <th className="px-3 py-2">Payment</th>
                     <th className="px-3 py-2">Method</th>
@@ -591,48 +683,69 @@ export function CustomerPaymentsPanel({
                     <th className="px-3 py-2">Workday</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {payments.map((p) => (
-                    <tr
-                      key={p.id}
-                      onClick={() => void handleInspectPayment(p.id)}
-                      className="cursor-pointer hover:bg-slate-50"
-                    >
-                      <td className="px-3 py-2 font-medium">#{p.id}</td>
-                      <td className="px-3 py-2">{p.payment_method}</td>
-                      <td className="px-3 py-2">{p.amount} ETB</td>
-                      <td className="px-3 py-2">#{p.received_workday_id}</td>
-                    </tr>
-                  ))}
+                <tbody className="ks-text-secondary">
+                  {payments.map((p) => {
+                    const isSelected =
+                      selectedPaymentDetail?.payment.id === p.id;
+                    return (
+                      <tr
+                        key={p.id}
+                        onClick={() => void handleInspectPayment(p.id)}
+                        style={{
+                          backgroundColor: isSelected
+                            ? "var(--brand-soft)"
+                            : "var(--surface)",
+                          borderBottomColor: "var(--border-color)",
+                        }}
+                        className="cursor-pointer border-b last:border-b-0"
+                      >
+                        <td className="px-3 py-2 font-medium ks-text-primary">
+                          #{p.id}
+                        </td>
+                        <td className="px-3 py-2">{p.payment_method}</td>
+                        <td className="px-3 py-2">{p.amount} ETB</td>
+                        <td className="px-3 py-2">#{p.received_workday_id}</td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
           )}
         </div>
 
-        <div className="space-y-2 rounded border border-slate-200 bg-slate-50/50 p-3 text-xs">
-          <h3 className="text-sm font-semibold text-slate-800">
+        <div style={nestedPanelStyle} className="space-y-2 border p-3 text-xs">
+          <h3 className="text-sm font-semibold ks-text-primary">
             Payment Allocation Breakdown
           </h3>
           {!selectedPaymentDetail ? (
-            <p className="text-slate-500">
+            <p className="ks-text-muted">
               Select a payment row to inspect its allocation breakdown.
             </p>
           ) : (
-            <div className="space-y-2">
+            <div className="space-y-2 ks-text-secondary">
               <div>
-                Payment <strong>#{selectedPaymentDetail.payment.id}</strong> —{" "}
-                <strong>{selectedPaymentDetail.payment.amount} ETB</strong> (
-                {selectedPaymentDetail.payment.payment_method})
+                Payment{" "}
+                <strong className="ks-text-primary">
+                  #{selectedPaymentDetail.payment.id}
+                </strong>{" "}
+                —{" "}
+                <strong className="ks-text-primary">
+                  {selectedPaymentDetail.payment.amount} ETB
+                </strong>{" "}
+                ({selectedPaymentDetail.payment.payment_method})
               </div>
               <ul className="space-y-1">
                 {selectedPaymentDetail.allocations.map((alloc) => (
                   <li
                     key={alloc.id}
-                    className="rounded border border-slate-200 bg-white px-2.5 py-1.5"
+                    style={fieldControlStyle}
+                    className="border px-2.5 py-1.5"
                   >
-                    <strong>{alloc.allocation_type}</strong>:{" "}
-                    {alloc.allocated_amount} ETB{" "}
+                    <strong className="ks-text-primary">
+                      {alloc.allocation_type}
+                    </strong>
+                    : {alloc.allocated_amount} ETB{" "}
                     {alloc.sale_id ? `(Sale #${alloc.sale_id})` : ""}
                     {alloc.personal_contribution_id
                       ? `(Contribution #${alloc.personal_contribution_id})`

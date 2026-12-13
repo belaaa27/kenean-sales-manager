@@ -56,6 +56,32 @@ interface DraftSaleLine {
   priceOverrideReason: string;
 }
 
+const fieldControlStyle = {
+  backgroundColor: "var(--surface)",
+  borderColor: "var(--border-color)",
+  color: "var(--text-primary)",
+  borderRadius: "var(--radius-control)",
+} as const;
+
+const nestedPanelStyle = {
+  backgroundColor: "var(--surface-muted)",
+  borderColor: "var(--border-color)",
+  borderRadius: "var(--radius-control)",
+} as const;
+
+const primaryActionButtonStyle = {
+  backgroundColor: "var(--brand)",
+  color: "#ffffff",
+  borderRadius: "var(--radius-control)",
+} as const;
+
+const dangerActionButtonStyle = {
+  backgroundColor: "color-mix(in srgb, var(--danger) 12%, var(--surface))",
+  borderColor: "color-mix(in srgb, var(--danger) 35%, var(--border-color))",
+  color: "var(--danger)",
+  borderRadius: "var(--radius-control)",
+} as const;
+
 function createEmptyLine(defaultProductId = ""): DraftSaleLine {
   return {
     key: `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
@@ -392,19 +418,19 @@ export function SalesPanel({
   };
 
   return (
-    <section className="space-y-6 rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+    <section className="ks-surface-card space-y-6 rounded-2xl p-5">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b ks-border-subtle pb-3">
         <div>
-          <h2 className="text-lg font-semibold text-slate-900">
+          <h2 className="text-lg font-semibold ks-text-primary">
             Sales Management
           </h2>
-          <p className="text-xs text-slate-500">
+          <p className="text-xs ks-text-muted">
             Record sales against an OPEN workday, inspect sale balances, and
             void unallocated sales. Display subtotals are indicative; backend
             totals are authoritative.
           </p>
         </div>
-        <span className="rounded bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700">
+        <span className="ks-pill-neutral rounded-full px-2.5 py-1 text-xs font-medium">
           Open Workday: {openWorkdayId ? `#${openWorkdayId}` : "None"}
         </span>
       </div>
@@ -412,13 +438,14 @@ export function SalesPanel({
       <form onSubmit={handleSubmitSale} className="space-y-4">
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
-            <label className="block text-xs font-medium text-slate-700">
+            <label className="block text-xs font-medium ks-text-secondary">
               Customer
             </label>
             <select
               value={effectiveCustomerId}
               onChange={(e) => setSelectedCustomerId(e.target.value)}
-              className="mt-1 w-full rounded border border-slate-300 px-3 py-2 text-sm text-slate-900"
+              style={fieldControlStyle}
+              className="mt-1 w-full border px-3 py-2 text-sm"
             >
               <option value="">Select customer...</option>
               {activeCustomers.map((c) => (
@@ -430,7 +457,7 @@ export function SalesPanel({
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-700">
+            <label className="block text-xs font-medium ks-text-secondary">
               Sale Notes (Optional)
             </label>
             <input
@@ -438,14 +465,15 @@ export function SalesPanel({
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               placeholder="City / delivery reference"
-              className="mt-1 w-full rounded border border-slate-300 px-3 py-2 text-sm text-slate-900"
+              style={fieldControlStyle}
+              className="mt-1 w-full border px-3 py-2 text-sm"
             />
           </div>
         </div>
 
         <div className="space-y-3">
           <div className="flex items-center justify-between">
-            <h3 className="text-sm font-medium text-slate-800">Sale Items</h3>
+            <h3 className="text-sm font-medium ks-text-primary">Sale Items</h3>
             <button
               type="button"
               onClick={() =>
@@ -456,7 +484,8 @@ export function SalesPanel({
                   ),
                 ])
               }
-              className="rounded border border-slate-300 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
+              style={fieldControlStyle}
+              className="border px-2.5 py-1 text-xs font-medium ks-text-secondary"
             >
               + Add Item
             </button>
@@ -467,11 +496,12 @@ export function SalesPanel({
             return (
               <div
                 key={line.key}
-                className="space-y-2 rounded border border-slate-200 bg-slate-50/60 p-3"
+                style={nestedPanelStyle}
+                className="space-y-2 border p-3"
               >
                 <div className="grid gap-3 sm:grid-cols-5">
                   <div>
-                    <label className="block text-xs text-slate-600">
+                    <label className="block text-xs ks-text-secondary">
                       Product #{index + 1}
                     </label>
                     <select
@@ -479,7 +509,8 @@ export function SalesPanel({
                       onChange={(e) =>
                         handleProductChange(line.key, e.target.value)
                       }
-                      className="mt-1 w-full rounded border border-slate-300 bg-white px-2.5 py-1.5 text-sm"
+                      style={fieldControlStyle}
+                      className="mt-1 w-full border px-2.5 py-1.5 text-sm"
                     >
                       <option value="">Select product...</option>
                       {activeProducts.map((p) => (
@@ -491,13 +522,16 @@ export function SalesPanel({
                   </div>
 
                   <div>
-                    <label className="block text-xs text-slate-600">Unit</label>
+                    <label className="block text-xs ks-text-secondary">
+                      Unit
+                    </label>
                     <select
                       value={line.productUnitId}
                       onChange={(e) =>
                         handleUnitChange(line.key, e.target.value)
                       }
-                      className="mt-1 w-full rounded border border-slate-300 bg-white px-2.5 py-1.5 text-sm"
+                      style={fieldControlStyle}
+                      className="mt-1 w-full border px-2.5 py-1.5 text-sm"
                     >
                       <option value="">Base unit (explicit price)</option>
                       {units.map((u) => (
@@ -509,7 +543,7 @@ export function SalesPanel({
                   </div>
 
                   <div>
-                    <label className="block text-xs text-slate-600">
+                    <label className="block text-xs ks-text-secondary">
                       Quantity
                     </label>
                     <input
@@ -523,12 +557,13 @@ export function SalesPanel({
                         }))
                       }
                       placeholder="0.000"
-                      className="mt-1 w-full rounded border border-slate-300 bg-white px-2.5 py-1.5 text-sm"
+                      style={fieldControlStyle}
+                      className="mt-1 w-full border px-2.5 py-1.5 text-sm"
                     />
                   </div>
 
                   <div>
-                    <label className="block text-xs text-slate-600">
+                    <label className="block text-xs ks-text-secondary">
                       Unit Price (ETB)
                     </label>
                     <input
@@ -539,16 +574,17 @@ export function SalesPanel({
                         handlePriceChange(line.key, e.target.value)
                       }
                       placeholder="0.00"
-                      className="mt-1 w-full rounded border border-slate-300 bg-white px-2.5 py-1.5 text-sm"
+                      style={fieldControlStyle}
+                      className="mt-1 w-full border px-2.5 py-1.5 text-sm"
                     />
                   </div>
 
                   <div className="flex items-end justify-between gap-2">
                     <div className="text-right">
-                      <span className="block text-xs text-slate-500">
+                      <span className="block text-xs ks-text-muted">
                         Subtotal (est.)
                       </span>
-                      <span className="text-sm font-semibold text-slate-900">
+                      <span className="text-sm font-semibold ks-text-primary">
                         {formatDisplayMoney(line.previewSubtotal)}
                       </span>
                     </div>
@@ -560,7 +596,8 @@ export function SalesPanel({
                             prev.filter((item) => item.key !== line.key),
                           )
                         }
-                        className="rounded border border-rose-200 px-2 py-1 text-xs text-rose-700 hover:bg-rose-50"
+                        style={dangerActionButtonStyle}
+                        className="border px-2 py-1 text-xs"
                       >
                         Remove
                       </button>
@@ -570,7 +607,10 @@ export function SalesPanel({
 
                 {line.isPriceOverride && (
                   <div className="pt-1">
-                    <label className="block text-xs font-medium text-amber-800">
+                    <label
+                      style={{ color: "var(--warning)" }}
+                      className="block text-xs font-medium"
+                    >
                       Price Override Reason (Required for negotiated price)
                     </label>
                     <input
@@ -583,7 +623,12 @@ export function SalesPanel({
                         }))
                       }
                       placeholder="Reason for negotiated price override..."
-                      className="mt-1 w-full rounded border border-amber-300 bg-amber-50/40 px-2.5 py-1.5 text-sm text-slate-900"
+                      style={{
+                        ...fieldControlStyle,
+                        borderColor:
+                          "color-mix(in srgb, var(--warning) 45%, var(--border-color))",
+                      }}
+                      className="mt-1 w-full border px-2.5 py-1.5 text-sm"
                     />
                   </div>
                 )}
@@ -592,55 +637,92 @@ export function SalesPanel({
           })}
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3">
-          <div className="text-sm font-semibold text-slate-900">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t ks-border-subtle pt-3">
+          <div className="text-sm font-semibold ks-text-primary">
             Estimated Sale Total: {formatDisplayMoney(previewSaleTotal)}
           </div>
           <button
             type="submit"
             disabled={submitting || !openWorkdayId}
-            className="rounded bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+            style={primaryActionButtonStyle}
+            className="px-4 py-2 text-sm font-medium transition-opacity hover:opacity-90 disabled:opacity-50"
           >
             {submitting ? "Recording Sale..." : "Record Sale"}
           </button>
         </div>
 
         {formError && (
-          <p className="rounded border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-800">
+          <p
+            style={{
+              backgroundColor:
+                "color-mix(in srgb, var(--danger) 10%, var(--surface))",
+              borderColor:
+                "color-mix(in srgb, var(--danger) 35%, var(--border-color))",
+              color: "var(--danger)",
+              borderRadius: "var(--radius-control)",
+            }}
+            className="border px-3 py-2 text-sm"
+          >
             {formError}
           </p>
         )}
         {formSuccess && (
-          <p className="rounded border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
+          <p
+            style={{
+              backgroundColor: "var(--brand-soft)",
+              borderColor:
+                "color-mix(in srgb, var(--success) 35%, var(--border-color))",
+              color: "var(--success)",
+              borderRadius: "var(--radius-control)",
+            }}
+            className="border px-3 py-2 text-sm"
+          >
             {formSuccess}
           </p>
         )}
       </form>
 
-      <div className="grid gap-4 border-t border-slate-200 pt-4 lg:grid-cols-2">
+      <div className="grid gap-4 border-t ks-border-subtle pt-4 lg:grid-cols-2">
         <div className="space-y-2">
           <div className="flex items-center justify-between">
-            <h3 className="text-sm font-semibold text-slate-800">
+            <h3 className="text-sm font-semibold ks-text-primary">
               Recorded Sales
             </h3>
             <button
               type="button"
               onClick={() => refreshSales()}
-              className="text-xs font-medium text-slate-600 underline"
+              className="text-xs font-medium ks-text-secondary hover:ks-text-primary underline"
             >
               Refresh
             </button>
           </div>
 
-          {listError && <p className="text-xs text-rose-700">{listError}</p>}
+          {listError && (
+            <p style={{ color: "var(--danger)" }} className="text-xs">
+              {listError}
+            </p>
+          )}
           {loadingSales ? (
-            <p className="text-xs text-slate-500">Loading sales...</p>
+            <p className="text-xs ks-text-muted">Loading sales...</p>
           ) : sales.length === 0 ? (
-            <p className="text-xs text-slate-500">No recorded sales found.</p>
+            <p className="text-xs ks-text-muted">No recorded sales found.</p>
           ) : (
-            <div className="max-h-64 overflow-auto rounded border border-slate-200">
-              <table className="min-w-full divide-y divide-slate-200 text-xs">
-                <thead className="bg-slate-50 text-left text-slate-600">
+            <div
+              style={{
+                borderColor: "var(--border-color)",
+                borderRadius: "var(--radius-control)",
+              }}
+              className="max-h-64 overflow-auto border"
+            >
+              <table className="min-w-full text-xs">
+                <thead
+                  style={{
+                    backgroundColor: "var(--surface-muted)",
+                    color: "var(--text-secondary)",
+                    borderBottomColor: "var(--border-color)",
+                  }}
+                  className="border-b text-left"
+                >
                   <tr>
                     <th className="px-3 py-2">Sale</th>
                     <th className="px-3 py-2">Customer</th>
@@ -648,67 +730,87 @@ export function SalesPanel({
                     <th className="px-3 py-2">Status</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {sales.map((sale) => (
-                    <tr
-                      key={sale.id}
-                      onClick={() => void handleInspectSale(sale.id)}
-                      className={`cursor-pointer hover:bg-slate-50 ${
-                        selectedSaleId === sale.id ? "bg-slate-100/80" : ""
-                      }`}
-                    >
-                      <td className="px-3 py-2 font-medium">#{sale.id}</td>
-                      <td className="px-3 py-2">#{sale.customer_id}</td>
-                      <td className="px-3 py-2">{sale.total_amount} ETB</td>
-                      <td className="px-3 py-2">{sale.sale_status}</td>
-                    </tr>
-                  ))}
+                <tbody className="ks-text-secondary">
+                  {sales.map((sale) => {
+                    const isSelected = selectedSaleId === sale.id;
+                    return (
+                      <tr
+                        key={sale.id}
+                        onClick={() => void handleInspectSale(sale.id)}
+                        style={{
+                          backgroundColor: isSelected
+                            ? "var(--brand-soft)"
+                            : "var(--surface)",
+                          borderBottomColor: "var(--border-color)",
+                        }}
+                        className="cursor-pointer border-b last:border-b-0"
+                      >
+                        <td className="px-3 py-2 font-medium ks-text-primary">
+                          #{sale.id}
+                        </td>
+                        <td className="px-3 py-2">#{sale.customer_id}</td>
+                        <td className="px-3 py-2">{sale.total_amount} ETB</td>
+                        <td className="px-3 py-2">{sale.sale_status}</td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
           )}
         </div>
 
-        <div className="space-y-3 rounded border border-slate-200 bg-slate-50/50 p-3">
-          <h3 className="text-sm font-semibold text-slate-800">
-            Sale Balance & Controlled Void
+        <div style={nestedPanelStyle} className="space-y-3 border p-3">
+          <h3 className="text-sm font-semibold ks-text-primary">
+            Sale Balance &amp; Controlled Void
           </h3>
 
           {!selectedSaleId ? (
-            <p className="text-xs text-slate-500">
+            <p className="text-xs ks-text-muted">
               Select a sale from the list to inspect its balance and void
               options.
             </p>
           ) : loadingBalance ? (
-            <p className="text-xs text-slate-500">Loading sale balance...</p>
+            <p className="text-xs ks-text-muted">Loading sale balance...</p>
           ) : balanceSummary ? (
-            <div className="space-y-2 text-xs text-slate-700">
-              <div className="grid grid-cols-2 gap-2 rounded border border-slate-200 bg-white p-2.5">
+            <div className="space-y-2 text-xs ks-text-secondary">
+              <div
+                style={fieldControlStyle}
+                className="grid grid-cols-2 gap-2 border p-2.5"
+              >
                 <div>
-                  <span className="text-slate-500">Sale ID:</span>{" "}
-                  <strong>#{balanceSummary.sale_id}</strong>
+                  <span className="ks-text-muted">Sale ID:</span>{" "}
+                  <strong className="ks-text-primary">
+                    #{balanceSummary.sale_id}
+                  </strong>
                 </div>
                 <div>
-                  <span className="text-slate-500">Status:</span>{" "}
-                  <strong>{balanceSummary.sale_status}</strong>
+                  <span className="ks-text-muted">Status:</span>{" "}
+                  <strong className="ks-text-primary">
+                    {balanceSummary.sale_status}
+                  </strong>
                 </div>
                 <div>
-                  <span className="text-slate-500">Total Amount:</span>{" "}
-                  <strong>{balanceSummary.total_amount} ETB</strong>
+                  <span className="ks-text-muted">Total Amount:</span>{" "}
+                  <strong className="ks-text-primary">
+                    {balanceSummary.total_amount} ETB
+                  </strong>
                 </div>
                 <div>
-                  <span className="text-slate-500">Uncovered Paid:</span>{" "}
-                  <strong>{balanceSummary.allocated_sale_paid} ETB</strong>
+                  <span className="ks-text-muted">Uncovered Paid:</span>{" "}
+                  <strong className="ks-text-primary">
+                    {balanceSummary.allocated_sale_paid} ETB
+                  </strong>
                 </div>
                 <div>
-                  <span className="text-slate-500">Personal Covered:</span>{" "}
-                  <strong>
+                  <span className="ks-text-muted">Personal Covered:</span>{" "}
+                  <strong className="ks-text-primary">
                     {balanceSummary.active_personal_contributions} ETB
                   </strong>
                 </div>
                 <div>
-                  <span className="text-slate-500">Remaining Uncovered:</span>{" "}
-                  <strong>
+                  <span className="ks-text-muted">Remaining Uncovered:</span>{" "}
+                  <strong className="ks-text-primary">
                     {balanceSummary.remaining_uncovered_amount} ETB
                   </strong>
                 </div>
@@ -721,13 +823,15 @@ export function SalesPanel({
                     value={voidReason}
                     onChange={(e) => setVoidReason(e.target.value)}
                     placeholder="Reason for voiding this sale..."
-                    className="w-full rounded border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+                    style={fieldControlStyle}
+                    className="w-full border px-2.5 py-1.5 text-xs"
                   />
                   <button
                     type="button"
                     disabled={voidingSale}
                     onClick={() => void handleVoidSelectedSale()}
-                    className="rounded border border-rose-300 bg-rose-50 px-3 py-1.5 text-xs font-medium text-rose-800 hover:bg-rose-100 disabled:opacity-50"
+                    style={dangerActionButtonStyle}
+                    className="border px-3 py-1.5 text-xs font-medium transition-opacity hover:opacity-90 disabled:opacity-50"
                   >
                     {voidingSale ? "Voiding..." : "Void Sale"}
                   </button>
@@ -737,7 +841,7 @@ export function SalesPanel({
           ) : null}
 
           {actionMessage && (
-            <p className="text-xs text-slate-700">{actionMessage}</p>
+            <p className="text-xs ks-text-secondary">{actionMessage}</p>
           )}
         </div>
       </div>

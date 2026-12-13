@@ -150,7 +150,7 @@ const NAV_ITEMS: NavItem[] = [
   },
   {
     key: "collections",
-    label: "Collections",
+    label: "Collections & Settlement",
     available: true,
     icon: (
       <svg
@@ -303,6 +303,8 @@ interface OverviewCardProps {
   title: string;
   subtitle: string;
   badgeText: string;
+  headlineStatus: string;
+  summaryNote: string;
   accentTone: "emerald" | "gold" | "navy";
   icon: ReactNode;
   details: Array<{ label: string; value: string }>;
@@ -312,6 +314,8 @@ function OverviewCard({
   title,
   subtitle,
   badgeText,
+  headlineStatus,
+  summaryNote,
   accentTone,
   icon,
   details,
@@ -348,11 +352,10 @@ function OverviewCard({
 
         <div className="mt-5">
           <p className="text-lg font-semibold tracking-tight ks-text-primary">
-            Awaiting integration
+            {headlineStatus}
           </p>
           <p className="mt-1 text-xs leading-relaxed ks-text-muted">
-            Live metrics will appear automatically once this operational module
-            is connected.
+            {summaryNote}
           </p>
         </div>
       </div>
@@ -419,10 +422,10 @@ function AuthenticatedWorkspace() {
           const [workdaysRes, customersRes, productsRes] = await Promise.all([
             fetchJsonWithSession<{ workdays?: WorkdaySummary[] }>("/workdays"),
             fetchJsonWithSession<{ customers?: SelectableCustomer[] }>(
-              "/customers",
+              "/catalog/customers",
             ),
             fetchJsonWithSession<{ products?: SelectableProduct[] }>(
-              "/products",
+              "/catalog/products",
             ),
           ]);
           if (isCancelled()) return;
@@ -581,7 +584,7 @@ function AuthenticatedWorkspace() {
       return;
     }
     setNavNotice(
-      `${item.label} is scheduled for an upcoming Milestone 3 integration step.`,
+      `${item.label} is scheduled for a future milestone step and is not yet implemented.`,
     );
     setMobileNavOpen(false);
   }
@@ -590,9 +593,10 @@ function AuthenticatedWorkspace() {
     activePage === "sales" || activePage === "collections";
 
   const userInitials = getInitials(user.full_name, user.username);
+  // Page title, badge, and description:
   const pageTitle =
     activePage === "sales"
-      ? "Sales & Collections"
+      ? "Sales Management"
       : activePage === "collections"
         ? "Collections & Settlement"
         : activePage === "customers"
@@ -608,7 +612,7 @@ function AuthenticatedWorkspace() {
     activePage === "sales"
       ? "Sales"
       : activePage === "collections"
-        ? "Collections"
+        ? "Collections & Settlement"
         : activePage === "customers"
           ? "Directory"
           : activePage === "products"
@@ -620,7 +624,7 @@ function AuthenticatedWorkspace() {
                 : "Overview";
   const pageDescription =
     activePage === "sales"
-      ? "Record sales, customer payments, personal contributions, admin remittances, and settlements"
+      ? "Record sales against an OPEN workday, inspect sale balances, and void unallocated sales"
       : activePage === "collections"
         ? "Customer payments, personal contribution recovery, admin remittances, and daily settlement"
         : activePage === "customers"
@@ -1086,7 +1090,7 @@ function AuthenticatedWorkspace() {
 
         {/* Main workspace content */}
         <main className="mx-auto w-full max-w-7xl flex-1 space-y-6 px-4 py-6 sm:px-6 lg:px-8">
-          {/* Navigation feedback banner when clicking an upcoming module */}
+          {/* Navigation feedback banner when clicking an unimplemented module */}
           {navNotice && (
             <div
               role="status"
@@ -1151,12 +1155,13 @@ function AuthenticatedWorkspace() {
               </div>
 
               {contextError && (
-                <p className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs text-rose-800">
+                <p className="rounded-xl border border-rose-200 dark:border-rose-500/30 bg-rose-50 dark:bg-rose-500/10 px-4 py-2.5 text-xs text-rose-800 dark:text-rose-300">
                   {contextError}
                 </p>
               )}
 
               <SalesCollectionsWorkspace
+                mode={activePage === "sales" ? "sales" : "collections"}
                 openWorkdayId={openWorkdayId}
                 selectedWorkdayId={selectedWorkdayId}
                 customers={customers}
@@ -1183,10 +1188,9 @@ function AuthenticatedWorkspace() {
                       Welcome back, {user.full_name}
                     </h2>
                     <p className="mt-1.5 text-sm leading-relaxed text-slate-200/90">
-                      Your authenticated owner workspace is ready. Core backend
-                      services for catalog, workdays, stock movements, and
-                      reconciliation are verified and standing by for frontend
-                      module integration.
+                      Your authenticated owner workspace is ready. Core views
+                      are wired; Sales &amp; Collections is implemented and
+                      awaiting end-to-end verification in Milestone 3F.6.
                     </p>
                   </div>
 
@@ -1201,10 +1205,10 @@ function AuthenticatedWorkspace() {
                     </div>
                     <div className="rounded-xl bg-white/8 px-4 py-3 ring-1 ring-white/12">
                       <p className="text-[11px] uppercase tracking-wider text-slate-300">
-                        Workspace Stage
+                        Verification Stage
                       </p>
                       <p className="mt-1 text-sm font-semibold text-amber-200">
-                        Shell Ready
+                        Milestone 3F.6 Testing
                       </p>
                     </div>
                   </div>
@@ -1221,7 +1225,7 @@ function AuthenticatedWorkspace() {
                     Operational Overview
                   </h2>
                   <span className="text-xs ks-text-muted">
-                    Modules connect progressively in Milestone 3
+                    Milestone 3F.6 — End-to-End Verification
                   </span>
                 </div>
 
@@ -1229,7 +1233,9 @@ function AuthenticatedWorkspace() {
                   <OverviewCard
                     title="Sales Overview"
                     subtitle="Daily & period order volume"
-                    badgeText="Pending Module"
+                    badgeText="Pending E2E Test"
+                    headlineStatus="Implemented — Unverified"
+                    summaryNote="Sales UI and API client are implemented; end-to-end workflow testing is pending."
                     accentTone="emerald"
                     icon={
                       <svg
@@ -1248,15 +1254,23 @@ function AuthenticatedWorkspace() {
                       </svg>
                     }
                     details={[
-                      { label: "Workday Sales", value: "Awaiting integration" },
-                      { label: "Sales Ledger", value: "Not yet connected" },
+                      {
+                        label: "Workday Sales",
+                        value: "Pending E2E verification",
+                      },
+                      {
+                        label: "Sales Ledger",
+                        value: "Implemented (unverified)",
+                      },
                     ]}
                   />
 
                   <OverviewCard
                     title="Collections Overview"
                     subtitle="Cash & credit payments received"
-                    badgeText="Pending Module"
+                    badgeText="Pending E2E Test"
+                    headlineStatus="Implemented — Unverified"
+                    summaryNote="Customer payments, contributions, remittances, and settlement UI are implemented; awaiting E2E verification."
                     accentTone="gold"
                     icon={
                       <svg
@@ -1277,11 +1291,11 @@ function AuthenticatedWorkspace() {
                     details={[
                       {
                         label: "Collected Today",
-                        value: "Awaiting integration",
+                        value: "Pending E2E verification",
                       },
                       {
-                        label: "Collection Log",
-                        value: "Not yet connected",
+                        label: "Settlement Panel",
+                        value: "Implemented (unverified)",
                       },
                     ]}
                   />
@@ -1289,7 +1303,9 @@ function AuthenticatedWorkspace() {
                   <OverviewCard
                     title="Outstanding Balances"
                     subtitle="Customer receivables & aging"
-                    badgeText="Pending Module"
+                    badgeText="Pending E2E Test"
+                    headlineStatus="Implemented — Unverified"
+                    summaryNote="Receivable and recovery views are implemented inside Collections; no live summary metric aggregated on dashboard yet."
                     accentTone="navy"
                     icon={
                       <svg
@@ -1309,11 +1325,11 @@ function AuthenticatedWorkspace() {
                     details={[
                       {
                         label: "Open Receivables",
-                        value: "Awaiting integration",
+                        value: "Not aggregated on shell",
                       },
                       {
-                        label: "Customer Accounts",
-                        value: "Not yet connected",
+                        label: "Recovery View",
+                        value: "Pending E2E verification",
                       },
                     ]}
                   />
@@ -1321,7 +1337,9 @@ function AuthenticatedWorkspace() {
                   <OverviewCard
                     title="Stock Overview"
                     subtitle="Base-unit load & reconciliation"
-                    badgeText="API Ready"
+                    badgeText="Fix Pending"
+                    headlineStatus="Integration Issue — Fix Pending"
+                    summaryNote="Stock UI view exists, but closed-workday loading hit the SaleItem workday_id query error."
                     accentTone="emerald"
                     icon={
                       <svg
@@ -1341,16 +1359,19 @@ function AuthenticatedWorkspace() {
                     }
                     details={[
                       {
-                        label: "Active Workday",
-                        value: "Awaiting integration",
+                        label: "Stock UI View",
+                        value: "Implemented (fix pending)",
                       },
-                      { label: "Stock UI View", value: "Scheduled in Step 3D" },
+                      {
+                        label: "Historical Workdays",
+                        value: "Awaiting E2E test",
+                      },
                     ]}
                   />
                 </div>
               </section>
 
-              {/* 3. Recent Activity & Integration Roadmap */}
+              {/* 3. Recent Activity & Module Readiness */}
               <section
                 aria-labelledby="recent-activity-heading"
                 className="grid grid-cols-1 gap-4 lg:grid-cols-3"
@@ -1370,7 +1391,7 @@ function AuthenticatedWorkspace() {
                       </p>
                     </div>
                     <span className="ks-pill-neutral rounded-full px-3 py-1 text-xs font-medium">
-                      Awaiting integration
+                      Awaiting Integration
                     </span>
                   </div>
 
@@ -1391,12 +1412,12 @@ function AuthenticatedWorkspace() {
                       </svg>
                     </div>
                     <h3 className="mt-3.5 text-sm font-semibold ks-text-primary">
-                      No activity stream connected yet
+                      Awaiting Integration
                     </h3>
                     <p className="mt-1 max-w-md text-xs leading-relaxed ks-text-muted">
-                      Recent transactions and audit events will appear here once
-                      the Workday, Stock, Sales, and Collection views are wired
-                      into the workspace.
+                      Unified cross-module activity aggregation is not connected
+                      yet; no fabricated or placeholder activity entries are
+                      displayed.
                     </p>
                   </div>
                 </article>
@@ -1407,7 +1428,7 @@ function AuthenticatedWorkspace() {
                       Module Readiness
                     </h2>
                     <p className="mt-0.5 text-xs ks-text-muted">
-                      Current Milestone 3 rollout status
+                      Milestone 3F.6 implementation &amp; verification status
                     </p>
                   </div>
 
@@ -1417,7 +1438,7 @@ function AuthenticatedWorkspace() {
                         Authentication &amp; Session
                       </span>
                       <span className="rounded-full bg-emerald-500/15 px-2.5 py-0.5 font-semibold text-emerald-700 dark:text-emerald-300">
-                        Active
+                        Implemented
                       </span>
                     </li>
                     <li className="flex items-center justify-between gap-2 rounded-xl border ks-border-subtle px-3.5 py-2.5">
@@ -1425,7 +1446,7 @@ function AuthenticatedWorkspace() {
                         Dashboard Shell
                       </span>
                       <span className="rounded-full bg-emerald-500/15 px-2.5 py-0.5 font-semibold text-emerald-700 dark:text-emerald-300">
-                        Active
+                        Implemented
                       </span>
                     </li>
                     <li className="flex items-center justify-between gap-2 rounded-xl border ks-border-subtle px-3.5 py-2.5">
@@ -1433,7 +1454,7 @@ function AuthenticatedWorkspace() {
                         Products Catalog
                       </span>
                       <span className="rounded-full bg-emerald-500/15 px-2.5 py-0.5 font-semibold text-emerald-700 dark:text-emerald-300">
-                        Active
+                        Implemented
                       </span>
                     </li>
                     <li className="flex items-center justify-between gap-2 rounded-xl border ks-border-subtle px-3.5 py-2.5">
@@ -1441,23 +1462,23 @@ function AuthenticatedWorkspace() {
                         Customer Directory
                       </span>
                       <span className="rounded-full bg-emerald-500/15 px-2.5 py-0.5 font-semibold text-emerald-700 dark:text-emerald-300">
-                        Active
+                        Implemented
                       </span>
                     </li>
                     <li className="flex items-center justify-between gap-2 rounded-xl border ks-border-subtle px-3.5 py-2.5">
                       <span className="font-medium ks-text-secondary">
                         Workdays &amp; Stock
                       </span>
-                      <span className="ks-pill-neutral rounded-full px-2.5 py-0.5 font-medium">
-                        In Progress
+                      <span className="rounded-full bg-amber-500/15 px-2.5 py-0.5 font-semibold text-amber-800 dark:text-amber-300">
+                        Integration Issue — Fix Pending
                       </span>
                     </li>
                     <li className="flex items-center justify-between gap-2 rounded-xl border ks-border-subtle px-3.5 py-2.5">
                       <span className="font-medium ks-text-secondary">
                         Sales &amp; Collections
                       </span>
-                      <span className="ks-pill-neutral rounded-full px-2.5 py-0.5 font-medium">
-                        Planned
+                      <span className="rounded-full bg-amber-500/15 px-2.5 py-0.5 font-semibold text-amber-800 dark:text-amber-300">
+                        Implemented — Pending End-to-End Verification
                       </span>
                     </li>
                   </ul>

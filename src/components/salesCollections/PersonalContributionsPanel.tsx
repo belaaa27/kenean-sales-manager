@@ -23,6 +23,32 @@ export interface PersonalContributionsPanelProps {
   onContributionChanged?: () => void;
 }
 
+const fieldControlStyle = {
+  backgroundColor: "var(--surface)",
+  borderColor: "var(--border-color)",
+  color: "var(--text-primary)",
+  borderRadius: "var(--radius-control)",
+} as const;
+
+const nestedPanelStyle = {
+  backgroundColor: "var(--surface-muted)",
+  borderColor: "var(--border-color)",
+  borderRadius: "var(--radius-control)",
+} as const;
+
+const primaryActionButtonStyle = {
+  backgroundColor: "var(--brand)",
+  color: "#ffffff",
+  borderRadius: "var(--radius-control)",
+} as const;
+
+const dangerActionButtonStyle = {
+  backgroundColor: "color-mix(in srgb, var(--danger) 12%, var(--surface))",
+  borderColor: "color-mix(in srgb, var(--danger) 35%, var(--border-color))",
+  color: "var(--danger)",
+  borderRadius: "var(--radius-control)",
+} as const;
+
 export function PersonalContributionsPanel({
   openWorkdayId,
   selectedWorkdayId,
@@ -235,18 +261,18 @@ export function PersonalContributionsPanel({
   };
 
   return (
-    <section className="space-y-6 rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+    <section className="ks-surface-card space-y-6 rounded-2xl p-5">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b ks-border-subtle pb-3">
         <div>
-          <h2 className="text-lg font-semibold text-slate-900">
-            Personal Contributions & Recovery
+          <h2 className="text-lg font-semibold ks-text-primary">
+            Personal Contributions &amp; Recovery
           </h2>
-          <p className="text-xs text-slate-500">
+          <p className="text-xs ks-text-muted">
             Record Kenean&apos;s personal contributions toward uncovered sales,
             inspect recovery progress, and void unrecovered contributions.
           </p>
         </div>
-        <span className="rounded bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700">
+        <span className="ks-pill-neutral rounded-full px-2.5 py-1 text-xs font-medium">
           Open Workday: {openWorkdayId ? `#${openWorkdayId}` : "None"}
         </span>
       </div>
@@ -254,13 +280,14 @@ export function PersonalContributionsPanel({
       <form onSubmit={handleCreateContribution} className="space-y-4">
         <div className="grid gap-4 sm:grid-cols-3">
           <div>
-            <label className="block text-xs font-medium text-slate-700">
+            <label className="block text-xs font-medium ks-text-secondary">
               Customer
             </label>
             <select
               value={effectiveCustomerId}
               onChange={(e) => setSelectedCustomerId(e.target.value)}
-              className="mt-1 w-full rounded border border-slate-300 px-3 py-2 text-sm"
+              style={fieldControlStyle}
+              className="mt-1 w-full border px-3 py-2 text-sm"
             >
               <option value="">Select customer...</option>
               {activeCustomers.map((c) => (
@@ -272,7 +299,7 @@ export function PersonalContributionsPanel({
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-700">
+            <label className="block text-xs font-medium ks-text-secondary">
               Target Sale ID
             </label>
             <input
@@ -281,12 +308,13 @@ export function PersonalContributionsPanel({
               value={saleIdInput}
               onChange={(e) => setSaleIdInput(e.target.value)}
               placeholder="Sale ID"
-              className="mt-1 w-full rounded border border-slate-300 px-3 py-2 text-sm"
+              style={fieldControlStyle}
+              className="mt-1 w-full border px-3 py-2 text-sm"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-slate-700">
+            <label className="block text-xs font-medium ks-text-secondary">
               Contributed Amount (ETB)
             </label>
             <input
@@ -295,13 +323,14 @@ export function PersonalContributionsPanel({
               value={contributedAmount}
               onChange={(e) => setContributedAmount(e.target.value)}
               placeholder="0.00"
-              className="mt-1 w-full rounded border border-slate-300 px-3 py-2 text-sm"
+              style={fieldControlStyle}
+              className="mt-1 w-full border px-3 py-2 text-sm"
             />
           </div>
         </div>
 
         <div>
-          <label className="block text-xs font-medium text-slate-700">
+          <label className="block text-xs font-medium ks-text-secondary">
             Notes (Optional)
           </label>
           <input
@@ -309,7 +338,8 @@ export function PersonalContributionsPanel({
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
             placeholder="Contribution note..."
-            className="mt-1 w-full rounded border border-slate-300 px-3 py-2 text-sm"
+            style={fieldControlStyle}
+            className="mt-1 w-full border px-3 py-2 text-sm"
           />
         </div>
 
@@ -317,7 +347,8 @@ export function PersonalContributionsPanel({
           <button
             type="submit"
             disabled={submitting || !openWorkdayId}
-            className="rounded bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+            style={primaryActionButtonStyle}
+            className="px-4 py-2 text-sm font-medium transition-opacity hover:opacity-90 disabled:opacity-50"
           >
             {submitting
               ? "Recording Contribution..."
@@ -326,45 +357,81 @@ export function PersonalContributionsPanel({
         </div>
 
         {formError && (
-          <p className="rounded border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-800">
+          <p
+            style={{
+              backgroundColor:
+                "color-mix(in srgb, var(--danger) 10%, var(--surface))",
+              borderColor:
+                "color-mix(in srgb, var(--danger) 35%, var(--border-color))",
+              color: "var(--danger)",
+              borderRadius: "var(--radius-control)",
+            }}
+            className="border px-3 py-2 text-sm"
+          >
             {formError}
           </p>
         )}
         {formSuccess && (
-          <p className="rounded border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
+          <p
+            style={{
+              backgroundColor: "var(--brand-soft)",
+              borderColor:
+                "color-mix(in srgb, var(--success) 35%, var(--border-color))",
+              color: "var(--success)",
+              borderRadius: "var(--radius-control)",
+            }}
+            className="border px-3 py-2 text-sm"
+          >
             {formSuccess}
           </p>
         )}
       </form>
 
-      <div className="grid gap-4 border-t border-slate-200 pt-4 lg:grid-cols-2">
+      <div className="grid gap-4 border-t ks-border-subtle pt-4 lg:grid-cols-2">
         <div className="space-y-2">
           <div className="flex items-center justify-between">
-            <h3 className="text-sm font-semibold text-slate-800">
+            <h3 className="text-sm font-semibold ks-text-primary">
               Personal Contributions
             </h3>
             <button
               type="button"
               onClick={() => refreshContributions()}
-              className="text-xs font-medium text-slate-600 underline"
+              className="text-xs font-medium ks-text-secondary hover:ks-text-primary underline"
             >
               Refresh
             </button>
           </div>
 
-          {listError && <p className="text-xs text-rose-700">{listError}</p>}
+          {listError && (
+            <p style={{ color: "var(--danger)" }} className="text-xs">
+              {listError}
+            </p>
+          )}
           {loadingList ? (
-            <p className="text-xs text-slate-500">
+            <p className="text-xs ks-text-muted">
               Loading personal contributions...
             </p>
           ) : contributions.length === 0 ? (
-            <p className="text-xs text-slate-500">
+            <p className="text-xs ks-text-muted">
               No personal contributions found.
             </p>
           ) : (
-            <div className="max-h-60 overflow-auto rounded border border-slate-200">
-              <table className="min-w-full divide-y divide-slate-200 text-xs">
-                <thead className="bg-slate-50 text-left text-slate-600">
+            <div
+              style={{
+                borderColor: "var(--border-color)",
+                borderRadius: "var(--radius-control)",
+              }}
+              className="max-h-60 overflow-auto border"
+            >
+              <table className="min-w-full text-xs">
+                <thead
+                  style={{
+                    backgroundColor: "var(--surface-muted)",
+                    color: "var(--text-secondary)",
+                    borderBottomColor: "var(--border-color)",
+                  }}
+                  className="border-b text-left"
+                >
                   <tr>
                     <th className="px-3 py-2">ID</th>
                     <th className="px-3 py-2">Sale</th>
@@ -372,65 +439,85 @@ export function PersonalContributionsPanel({
                     <th className="px-3 py-2">Status</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {contributions.map((item) => (
-                    <tr
-                      key={item.id}
-                      onClick={() => void handleInspectRecovery(item.id)}
-                      className={`cursor-pointer hover:bg-slate-50 ${
-                        selectedContributionId === item.id
-                          ? "bg-slate-100/80"
-                          : ""
-                      }`}
-                    >
-                      <td className="px-3 py-2 font-medium">#{item.id}</td>
-                      <td className="px-3 py-2">#{item.sale_id}</td>
-                      <td className="px-3 py-2">
-                        {item.contributed_amount} ETB
-                      </td>
-                      <td className="px-3 py-2">{item.status}</td>
-                    </tr>
-                  ))}
+                <tbody className="ks-text-secondary">
+                  {contributions.map((item) => {
+                    const isSelected = selectedContributionId === item.id;
+                    return (
+                      <tr
+                        key={item.id}
+                        onClick={() => void handleInspectRecovery(item.id)}
+                        style={{
+                          backgroundColor: isSelected
+                            ? "var(--brand-soft)"
+                            : "var(--surface)",
+                          borderBottomColor: "var(--border-color)",
+                        }}
+                        className="cursor-pointer border-b last:border-b-0"
+                      >
+                        <td className="px-3 py-2 font-medium ks-text-primary">
+                          #{item.id}
+                        </td>
+                        <td className="px-3 py-2">#{item.sale_id}</td>
+                        <td className="px-3 py-2">
+                          {item.contributed_amount} ETB
+                        </td>
+                        <td className="px-3 py-2">{item.status}</td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
           )}
         </div>
 
-        <div className="space-y-3 rounded border border-slate-200 bg-slate-50/50 p-3 text-xs">
-          <h3 className="text-sm font-semibold text-slate-800">
-            Recovery Progress & Controlled Void
+        <div style={nestedPanelStyle} className="space-y-3 border p-3 text-xs">
+          <h3 className="text-sm font-semibold ks-text-primary">
+            Recovery Progress &amp; Controlled Void
           </h3>
 
           {!selectedContributionId ? (
-            <p className="text-slate-500">
+            <p className="ks-text-muted">
               Select a contribution row to view recovery progress and void
               options.
             </p>
           ) : loadingRecovery ? (
-            <p className="text-slate-500">Loading recovery progress...</p>
+            <p className="ks-text-muted">Loading recovery progress...</p>
           ) : recoveryStatus ? (
-            <div className="space-y-2 text-slate-700">
-              <div className="grid grid-cols-2 gap-2 rounded border border-slate-200 bg-white p-2.5">
+            <div className="space-y-2 ks-text-secondary">
+              <div
+                style={fieldControlStyle}
+                className="grid grid-cols-2 gap-2 border p-2.5"
+              >
                 <div>
-                  <span className="text-slate-500">Contribution:</span>{" "}
-                  <strong>#{recoveryStatus.contribution_id}</strong>
+                  <span className="ks-text-muted">Contribution:</span>{" "}
+                  <strong className="ks-text-primary">
+                    #{recoveryStatus.contribution_id}
+                  </strong>
                 </div>
                 <div>
-                  <span className="text-slate-500">Status:</span>{" "}
-                  <strong>{recoveryStatus.status}</strong>
+                  <span className="ks-text-muted">Status:</span>{" "}
+                  <strong className="ks-text-primary">
+                    {recoveryStatus.status}
+                  </strong>
                 </div>
                 <div>
-                  <span className="text-slate-500">Contributed:</span>{" "}
-                  <strong>{recoveryStatus.contributed_amount} ETB</strong>
+                  <span className="ks-text-muted">Contributed:</span>{" "}
+                  <strong className="ks-text-primary">
+                    {recoveryStatus.contributed_amount} ETB
+                  </strong>
                 </div>
                 <div>
-                  <span className="text-slate-500">Recovered:</span>{" "}
-                  <strong>{recoveryStatus.recovered_amount} ETB</strong>
+                  <span className="ks-text-muted">Recovered:</span>{" "}
+                  <strong className="ks-text-primary">
+                    {recoveryStatus.recovered_amount} ETB
+                  </strong>
                 </div>
                 <div className="col-span-2">
-                  <span className="text-slate-500">Unrecovered Balance:</span>{" "}
-                  <strong>{recoveryStatus.unrecovered_amount} ETB</strong>
+                  <span className="ks-text-muted">Unrecovered Balance:</span>{" "}
+                  <strong className="ks-text-primary">
+                    {recoveryStatus.unrecovered_amount} ETB
+                  </strong>
                 </div>
               </div>
 
@@ -441,13 +528,15 @@ export function PersonalContributionsPanel({
                     value={voidReason}
                     onChange={(e) => setVoidReason(e.target.value)}
                     placeholder="Reason for voiding unrecovered contribution..."
-                    className="w-full rounded border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+                    style={fieldControlStyle}
+                    className="w-full border px-2.5 py-1.5 text-xs"
                   />
                   <button
                     type="button"
                     disabled={voiding}
                     onClick={() => void handleVoidContribution()}
-                    className="rounded border border-rose-300 bg-rose-50 px-3 py-1.5 text-xs font-medium text-rose-800 hover:bg-rose-100 disabled:opacity-50"
+                    style={dangerActionButtonStyle}
+                    className="border px-3 py-1.5 text-xs font-medium transition-opacity hover:opacity-90 disabled:opacity-50"
                   >
                     {voiding ? "Voiding..." : "Void Contribution"}
                   </button>
@@ -457,7 +546,7 @@ export function PersonalContributionsPanel({
           ) : null}
 
           {actionMessage && (
-            <p className="text-xs text-slate-700">{actionMessage}</p>
+            <p className="text-xs ks-text-secondary">{actionMessage}</p>
           )}
         </div>
       </div>

@@ -412,7 +412,6 @@ export async function getWorkdayStockSummary(
     StockMovement.findAll({ where: { workday_id: workdayId } }),
     StockReconciliation.findAll({ where: { workday_id: workdayId } }),
     SaleItem.findAll({
-      where: { workday_id: undefined } as never,
       include: [
         {
           model: Sale,
