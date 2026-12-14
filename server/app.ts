@@ -16,6 +16,7 @@ import stockRoutes from "./routes/stock.js";
 import stockCleanupRoutes from "./routes/stockCleanup.js";
 import workdaysRoutes from "./routes/workdays.js";
 import salesCollectionsRoutes from "./routes/salesCollections.js";
+import dashboardRoutes from "./routes/dashboard.js";
 import { ServiceError } from "./services/catalogService.js";
 
 const sessionSecret = process.env.SESSION_SECRET;
@@ -94,6 +95,7 @@ app.use("/api/v1/workdays", workdaysRoutes);
 app.use("/api/v1/stock", stockRoutes);
 app.use("/api/v1/stock-cleanup", stockCleanupRoutes);
 app.use("/api/v1", salesCollectionsRoutes);
+app.use("/api/v1/dashboard", dashboardRoutes);
 
 app.use((_req: Request, res: Response) => {
   res.status(404).json({ error: "Not found" });

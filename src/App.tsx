@@ -8,6 +8,7 @@ import {
 } from "react";
 import { OfflineBanner } from "./components/OfflineBanner";
 import { SalesCollectionsWorkspace } from "./components/salesCollections/SalesCollectionsWorkspace";
+import { BusinessDashboard } from "./components/dashboard/BusinessDashboard";
 import type {
   SelectableCustomer,
   SelectableProduct,
@@ -299,82 +300,6 @@ const NAV_ITEMS: NavItem[] = [
   },
 ];
 
-interface OverviewCardProps {
-  title: string;
-  subtitle: string;
-  badgeText: string;
-  headlineStatus: string;
-  summaryNote: string;
-  accentTone: "emerald" | "gold" | "navy";
-  icon: ReactNode;
-  details: Array<{ label: string; value: string }>;
-}
-
-function OverviewCard({
-  title,
-  subtitle,
-  badgeText,
-  headlineStatus,
-  summaryNote,
-  accentTone,
-  icon,
-  details,
-}: OverviewCardProps) {
-  const accentClasses =
-    accentTone === "emerald"
-      ? "bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 ring-1 ring-emerald-500/25"
-      : accentTone === "gold"
-        ? "bg-amber-500/12 text-amber-800 dark:text-amber-300 ring-1 ring-amber-500/25"
-        : "bg-slate-800/10 text-slate-800 dark:bg-slate-200/10 dark:text-slate-200 ring-1 ring-slate-500/20";
-
-  return (
-    <article className="ks-surface-card flex flex-col justify-between rounded-2xl p-5 transition-shadow">
-      <div>
-        <div className="flex items-start justify-between gap-3">
-          <div className="flex items-center gap-3 min-w-0">
-            <div
-              className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${accentClasses}`}
-            >
-              {icon}
-            </div>
-            <div className="min-w-0">
-              <h3 className="truncate text-sm font-semibold ks-text-primary">
-                {title}
-              </h3>
-              <p className="truncate text-xs ks-text-muted">{subtitle}</p>
-            </div>
-          </div>
-
-          <span className="ks-pill-neutral shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-medium">
-            {badgeText}
-          </span>
-        </div>
-
-        <div className="mt-5">
-          <p className="text-lg font-semibold tracking-tight ks-text-primary">
-            {headlineStatus}
-          </p>
-          <p className="mt-1 text-xs leading-relaxed ks-text-muted">
-            {summaryNote}
-          </p>
-        </div>
-      </div>
-
-      <dl className="mt-5 space-y-2 border-t ks-border-subtle pt-3.5 text-xs">
-        {details.map((item) => (
-          <div
-            key={item.label}
-            className="flex items-center justify-between gap-2"
-          >
-            <dt className="ks-text-muted">{item.label}</dt>
-            <dd className="font-medium ks-text-secondary">{item.value}</dd>
-          </div>
-        ))}
-      </dl>
-    </article>
-  );
-}
-
 function getInitials(fullName: string, username: string): string {
   const source = fullName.trim() || username.trim() || "KS";
   const parts = source.split(/\s+/).filter(Boolean);
@@ -478,7 +403,13 @@ function AuthenticatedWorkspace() {
 
   useEffect(() => {
     if (!user) return;
-    if (activePage !== "sales" && activePage !== "collections") return;
+    if (
+      activePage !== "dashboard" &&
+      activePage !== "sales" &&
+      activePage !== "collections"
+    ) {
+      return;
+    }
     let cancelled = false;
     runSalesCollectionsContextLoad(() => cancelled);
     return () => {
@@ -593,7 +524,6 @@ function AuthenticatedWorkspace() {
     activePage === "sales" || activePage === "collections";
 
   const userInitials = getInitials(user.full_name, user.username);
-  // Page title, badge, and description:
   const pageTitle =
     activePage === "sales"
       ? "Sales Management"
@@ -1108,7 +1038,13 @@ function AuthenticatedWorkspace() {
             </div>
           )}
 
-          {activePage === "customers" ? (
+          {activePage === "dashboard" ? (
+            <BusinessDashboard
+              operatorName={user.full_name || user.username}
+              selectedWorkdayId={selectedWorkdayId}
+              onNavigatePage={setActivePage}
+            />
+          ) : activePage === "customers" ? (
             <CustomersPage />
           ) : activePage === "products" ? (
             <ProductsPage />
@@ -1169,322 +1105,11 @@ function AuthenticatedWorkspace() {
               />
             </div>
           ) : (
-            <>
-              {/* 1. Welcome Banner Section */}
-              <section
-                aria-labelledby="welcome-heading"
-                className="ks-welcome-banner relative overflow-hidden rounded-2xl p-6 sm:p-7"
-              >
-                <div className="relative z-10 flex flex-col justify-between gap-5 lg:flex-row lg:items-center">
-                  <div className="max-w-2xl">
-                    <div className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-xs font-medium text-amber-300 ring-1 ring-amber-300/25">
-                      <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-                      <span>Operations Control Center</span>
-                    </div>
-                    <h2
-                      id="welcome-heading"
-                      className="mt-3 text-xl font-bold tracking-tight text-white sm:text-2xl"
-                    >
-                      Welcome back, {user.full_name}
-                    </h2>
-                    <p className="mt-1.5 text-sm leading-relaxed text-slate-200/90">
-                      Your authenticated owner workspace is ready. Core views
-                      are wired; Sales &amp; Collections is implemented and
-                      awaiting end-to-end verification in Milestone 3F.6.
-                    </p>
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-3 sm:flex sm:flex-wrap lg:shrink-0">
-                    <div className="rounded-xl bg-white/8 px-4 py-3 ring-1 ring-white/12">
-                      <p className="text-[11px] uppercase tracking-wider text-slate-300">
-                        Session Status
-                      </p>
-                      <p className="mt-1 text-sm font-semibold text-emerald-300">
-                        Authenticated
-                      </p>
-                    </div>
-                    <div className="rounded-xl bg-white/8 px-4 py-3 ring-1 ring-white/12">
-                      <p className="text-[11px] uppercase tracking-wider text-slate-300">
-                        Verification Stage
-                      </p>
-                      <p className="mt-1 text-sm font-semibold text-amber-200">
-                        Milestone 3F.6 Testing
-                      </p>
-                    </div>
-                  </div>
-                </div>
-              </section>
-
-              {/* 2. Primary Business Overview Grid */}
-              <section aria-labelledby="overview-sections-heading">
-                <div className="mb-3.5 flex items-center justify-between gap-2">
-                  <h2
-                    id="overview-sections-heading"
-                    className="text-sm font-semibold uppercase tracking-wider ks-text-muted"
-                  >
-                    Operational Overview
-                  </h2>
-                  <span className="text-xs ks-text-muted">
-                    Milestone 3F.6 — End-to-End Verification
-                  </span>
-                </div>
-
-                <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
-                  <OverviewCard
-                    title="Sales Overview"
-                    subtitle="Daily & period order volume"
-                    badgeText="Pending E2E Test"
-                    headlineStatus="Implemented — Unverified"
-                    summaryNote="Sales UI and API client are implemented; end-to-end workflow testing is pending."
-                    accentTone="emerald"
-                    icon={
-                      <svg
-                        className="h-5 w-5"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="1.8"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        aria-hidden="true"
-                      >
-                        <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z" />
-                        <path d="M3 6h18" />
-                        <path d="M16 10a4 4 0 0 1-8 0" />
-                      </svg>
-                    }
-                    details={[
-                      {
-                        label: "Workday Sales",
-                        value: "Pending E2E verification",
-                      },
-                      {
-                        label: "Sales Ledger",
-                        value: "Implemented (unverified)",
-                      },
-                    ]}
-                  />
-
-                  <OverviewCard
-                    title="Collections Overview"
-                    subtitle="Cash & credit payments received"
-                    badgeText="Pending E2E Test"
-                    headlineStatus="Implemented — Unverified"
-                    summaryNote="Customer payments, contributions, remittances, and settlement UI are implemented; awaiting E2E verification."
-                    accentTone="gold"
-                    icon={
-                      <svg
-                        className="h-5 w-5"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="1.8"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        aria-hidden="true"
-                      >
-                        <rect x="2" y="5" width="20" height="14" rx="2" />
-                        <path d="M2 10h20" />
-                        <path d="M6 15h4" />
-                      </svg>
-                    }
-                    details={[
-                      {
-                        label: "Collected Today",
-                        value: "Pending E2E verification",
-                      },
-                      {
-                        label: "Settlement Panel",
-                        value: "Implemented (unverified)",
-                      },
-                    ]}
-                  />
-
-                  <OverviewCard
-                    title="Outstanding Balances"
-                    subtitle="Customer receivables & aging"
-                    badgeText="Pending E2E Test"
-                    headlineStatus="Implemented — Unverified"
-                    summaryNote="Receivable and recovery views are implemented inside Collections; no live summary metric aggregated on dashboard yet."
-                    accentTone="navy"
-                    icon={
-                      <svg
-                        className="h-5 w-5"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="1.8"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        aria-hidden="true"
-                      >
-                        <path d="M12 2v20" />
-                        <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" />
-                      </svg>
-                    }
-                    details={[
-                      {
-                        label: "Open Receivables",
-                        value: "Not aggregated on shell",
-                      },
-                      {
-                        label: "Recovery View",
-                        value: "Pending E2E verification",
-                      },
-                    ]}
-                  />
-
-                  <OverviewCard
-                    title="Stock Overview"
-                    subtitle="Base-unit load & reconciliation"
-                    badgeText="Fix Pending"
-                    headlineStatus="Integration Issue — Fix Pending"
-                    summaryNote="Stock UI view exists, but closed-workday loading hit the SaleItem workday_id query error."
-                    accentTone="emerald"
-                    icon={
-                      <svg
-                        className="h-5 w-5"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="1.8"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        aria-hidden="true"
-                      >
-                        <path d="M3 9h18v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V9Z" />
-                        <path d="m3 9 2.45-4.9A2 2 0 0 1 7.24 3h9.52a2 2 0 0 1 1.8 1.1L21 9" />
-                        <path d="M12 3v6" />
-                      </svg>
-                    }
-                    details={[
-                      {
-                        label: "Stock UI View",
-                        value: "Implemented (fix pending)",
-                      },
-                      {
-                        label: "Historical Workdays",
-                        value: "Awaiting E2E test",
-                      },
-                    ]}
-                  />
-                </div>
-              </section>
-
-              {/* 3. Recent Activity & Module Readiness */}
-              <section
-                aria-labelledby="recent-activity-heading"
-                className="grid grid-cols-1 gap-4 lg:grid-cols-3"
-              >
-                <article className="ks-surface-card rounded-2xl p-5 sm:p-6 lg:col-span-2">
-                  <div className="flex flex-wrap items-center justify-between gap-2 border-b ks-border-subtle pb-4">
-                    <div>
-                      <h2
-                        id="recent-activity-heading"
-                        className="text-base font-semibold ks-text-primary"
-                      >
-                        Recent Activity
-                      </h2>
-                      <p className="mt-0.5 text-xs ks-text-muted">
-                        Unified feed of workday events, stock movements, sales,
-                        and collections
-                      </p>
-                    </div>
-                    <span className="ks-pill-neutral rounded-full px-3 py-1 text-xs font-medium">
-                      Awaiting Integration
-                    </span>
-                  </div>
-
-                  <div className="flex flex-col items-center justify-center py-10 text-center">
-                    <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 ring-1 ring-emerald-500/20">
-                      <svg
-                        className="h-6 w-6"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="1.8"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        aria-hidden="true"
-                      >
-                        <circle cx="12" cy="12" r="10" />
-                        <polyline points="12 6 12 12 16 14" />
-                      </svg>
-                    </div>
-                    <h3 className="mt-3.5 text-sm font-semibold ks-text-primary">
-                      Awaiting Integration
-                    </h3>
-                    <p className="mt-1 max-w-md text-xs leading-relaxed ks-text-muted">
-                      Unified cross-module activity aggregation is not connected
-                      yet; no fabricated or placeholder activity entries are
-                      displayed.
-                    </p>
-                  </div>
-                </article>
-
-                <article className="ks-surface-card rounded-2xl p-5 sm:p-6">
-                  <div className="border-b ks-border-subtle pb-4">
-                    <h2 className="text-base font-semibold ks-text-primary">
-                      Module Readiness
-                    </h2>
-                    <p className="mt-0.5 text-xs ks-text-muted">
-                      Milestone 3F.6 implementation &amp; verification status
-                    </p>
-                  </div>
-
-                  <ul className="mt-4 space-y-3 text-xs">
-                    <li className="flex items-center justify-between gap-2 rounded-xl border ks-border-subtle px-3.5 py-2.5">
-                      <span className="font-medium ks-text-primary">
-                        Authentication &amp; Session
-                      </span>
-                      <span className="rounded-full bg-emerald-500/15 px-2.5 py-0.5 font-semibold text-emerald-700 dark:text-emerald-300">
-                        Implemented
-                      </span>
-                    </li>
-                    <li className="flex items-center justify-between gap-2 rounded-xl border ks-border-subtle px-3.5 py-2.5">
-                      <span className="font-medium ks-text-primary">
-                        Dashboard Shell
-                      </span>
-                      <span className="rounded-full bg-emerald-500/15 px-2.5 py-0.5 font-semibold text-emerald-700 dark:text-emerald-300">
-                        Implemented
-                      </span>
-                    </li>
-                    <li className="flex items-center justify-between gap-2 rounded-xl border ks-border-subtle px-3.5 py-2.5">
-                      <span className="font-medium ks-text-primary">
-                        Products Catalog
-                      </span>
-                      <span className="rounded-full bg-emerald-500/15 px-2.5 py-0.5 font-semibold text-emerald-700 dark:text-emerald-300">
-                        Implemented
-                      </span>
-                    </li>
-                    <li className="flex items-center justify-between gap-2 rounded-xl border ks-border-subtle px-3.5 py-2.5">
-                      <span className="font-medium ks-text-primary">
-                        Customer Directory
-                      </span>
-                      <span className="rounded-full bg-emerald-500/15 px-2.5 py-0.5 font-semibold text-emerald-700 dark:text-emerald-300">
-                        Implemented
-                      </span>
-                    </li>
-                    <li className="flex items-center justify-between gap-2 rounded-xl border ks-border-subtle px-3.5 py-2.5">
-                      <span className="font-medium ks-text-secondary">
-                        Workdays &amp; Stock
-                      </span>
-                      <span className="rounded-full bg-amber-500/15 px-2.5 py-0.5 font-semibold text-amber-800 dark:text-amber-300">
-                        Integration Issue — Fix Pending
-                      </span>
-                    </li>
-                    <li className="flex items-center justify-between gap-2 rounded-xl border ks-border-subtle px-3.5 py-2.5">
-                      <span className="font-medium ks-text-secondary">
-                        Sales &amp; Collections
-                      </span>
-                      <span className="rounded-full bg-amber-500/15 px-2.5 py-0.5 font-semibold text-amber-800 dark:text-amber-300">
-                        Implemented — Pending End-to-End Verification
-                      </span>
-                    </li>
-                  </ul>
-                </article>
-              </section>
-            </>
+            <BusinessDashboard
+              operatorName={user.full_name || user.username}
+              selectedWorkdayId={selectedWorkdayId}
+              onNavigatePage={setActivePage}
+            />
           )}
         </main>
       </div>

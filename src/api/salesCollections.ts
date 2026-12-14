@@ -174,6 +174,111 @@ export class ApiClientError extends Error {
   }
 }
 
+export interface DashboardActivityItem {
+  id: string;
+  type:
+    | "SALE_RECORDED"
+    | "CUSTOMER_PAYMENT_RECEIVED"
+    | "PERSONAL_CONTRIBUTION_RECORDED"
+    | "RECOVERY_PAYMENT_RECEIVED"
+    | "ADMIN_REMITTANCE_RECORDED"
+    | "STOCK_LOADED"
+    | "STOCK_RETURN_RECONCILED";
+  title: string;
+  detail: string | null;
+  amount_etb: string | null;
+  quantity_label: string | null;
+  occurred_at: string;
+  workday_id: number;
+}
+
+export interface DashboardProductStockItem {
+  product_id: number;
+  product_name: string;
+  base_unit_name: string;
+  loaded_base_qty: string;
+  sold_base_qty: string;
+  approved_losses_base_qty: string;
+  approved_gains_base_qty: string;
+  net_adjusted_base_qty: string;
+  expected_return_base_qty: string;
+  reconciliation: {
+    physical_return_base_qty: string;
+    discrepancy_base_qty: string;
+    explanation: string | null;
+  } | null;
+}
+
+export interface DashboardOverviewPayload {
+  workday: {
+    id: number;
+    work_date: string;
+    status: "OPEN" | "CLOSED";
+    opened_at: string | null;
+    closed_at: string | null;
+    closing_notes: string | null;
+  } | null;
+  sales: {
+    today_recorded_total: string;
+    today_recorded_count: number;
+    selected_period_recorded_total: string;
+    selected_period_recorded_count: number;
+    previous_period_recorded_total: string | null;
+    previous_period_comparison_available: boolean;
+  };
+  collections: {
+    received_today_total: string;
+    selected_period_received_total: string;
+    allocated_to_sales_uncovered: string;
+    allocated_to_personal_recovery: string;
+  };
+  receivables: {
+    total_unpaid_sale_balances: string;
+    customers_with_unpaid_sales_count: number;
+    customers_owing_kenean_count: number;
+    customer_receivables_supported: boolean;
+  };
+  personal_contributions: {
+    total_active_contributions: string;
+    total_recovered_from_customers: string;
+    remaining_customer_debt_owed_to_kenean: string;
+  };
+  settlement: {
+    daily_sales_obligation: string;
+    admin_remittances_total: string;
+    company_shortage_amount: string;
+    penalty_rate: string;
+    penalty_amount: string;
+    settlement_status: "OPEN" | "SETTLED" | "SHORTAGE_PENALIZED" | null;
+    financial_deadline_at: string | null;
+    settled_at: string | null;
+  } | null;
+  stock: {
+    per_product: DashboardProductStockItem[];
+    reconciled_product_count: number;
+    discrepancy_product_count: number;
+    has_mixed_units: boolean;
+    single_unit_totals: {
+      base_unit_name: string;
+      loaded_base_qty: string;
+      sold_base_qty: string;
+      expected_return_base_qty: string;
+      recorded_return_base_qty: string;
+    } | null;
+  };
+  recent_activities: DashboardActivityItem[];
+}
+
+export function getDashboardOverview(
+  workdayId?: number,
+): Promise<{ overview: DashboardOverviewPayload }> {
+  const qs =
+    workdayId !== undefined
+      ? `?workdayId=${encodeURIComponent(String(workdayId))}`
+      : "";
+  return apiRequest(`/dashboard/overview${qs}`);
+}
+
 export function generatePaymentIdempotencyKey(): string {
   if (
     typeof globalThis.crypto !== "undefined" &&
