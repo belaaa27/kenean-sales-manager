@@ -13,6 +13,7 @@ import type {
   SelectableCustomer,
   SelectableProduct,
 } from "./components/salesCollections/SalesPanel";
+import { PWAControls } from "./components/PWAControls";
 import { AuthProvider } from "./context/AuthContext.tsx";
 import { useAuth } from "./context/authContext";
 import { useOnlineStatus } from "./hooks/useOnlineStatus";
@@ -1123,6 +1124,7 @@ export function App() {
   return (
     <AuthProvider>
       <OfflineBanner isOnline={isOnline} />
+      <PWAControls />
       <AuthenticatedWorkspace />
     </AuthProvider>
   );
