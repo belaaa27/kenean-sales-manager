@@ -26,8 +26,9 @@ import {
 import { ServiceError } from "./catalogService.js";
 
 /**
- * Aggregates base_qty_deducted from sale_items belonging to RECORDED (non-voided)
- * sales for the specified workday and product. Never creates StockMovement rows.
+ * Aggregates base_qty_deducted from sale_items belonging to RECORDED
+ * (non-voided) sales for the specified workday and product.
+ * Never creates StockMovement rows.
  */
 export async function getSoldBaseQtyForWorkday(
   workdayId: number,
@@ -112,6 +113,7 @@ export async function openWorkday(
       lock: transaction.LOCK.UPDATE,
       transaction,
     });
+
     if (existingOpen) {
       throw new ServiceError(
         `Workday ${existingOpen.work_date} is still OPEN. Close it before opening a new workday.`,
@@ -124,6 +126,7 @@ export async function openWorkday(
       lock: transaction.LOCK.UPDATE,
       transaction,
     });
+
     if (existingDate) {
       throw new ServiceError(
         `A workday already exists for business date ${workDate} (${existingDate.status}).`,
@@ -132,6 +135,7 @@ export async function openWorkday(
     }
 
     const now = new Date();
+
     const workday = await DailyWorkday.create(
       {
         work_date: workDate,
@@ -182,6 +186,7 @@ export async function recordStockMovement(
   const enteredQty = parsePositiveQty(input.entered_qty, "entered_qty");
 
   let resolvedDirection: StockMovementDirection;
+
   if (input.movement_type === "MORNING_LOAD") {
     if (input.direction && input.direction !== "IN") {
       throw new ServiceError("MORNING_LOAD must have direction IN", 400);
@@ -227,9 +232,11 @@ export async function recordStockMovement(
       lock: transaction.LOCK.UPDATE,
       transaction,
     });
+
     if (!workday) {
       throw new ServiceError("Workday not found", 404);
     }
+
     if (workday.status !== "OPEN") {
       throw new ServiceError(
         "Cannot record stock movements on a CLOSED workday",
@@ -238,6 +245,7 @@ export async function recordStockMovement(
     }
 
     const product = await Product.findByPk(input.product_id, { transaction });
+
     if (!product || !product.is_active) {
       throw new ServiceError("Active product not found", 404);
     }
@@ -249,13 +257,16 @@ export async function recordStockMovement(
       const unit = await ProductUnit.findByPk(input.product_unit_id, {
         transaction,
       });
+
       if (!unit || !unit.is_active || unit.product_id !== product.id) {
         throw new ServiceError(
           "Active product unit does not belong to this product",
           400,
         );
       }
+
       productUnitId = unit.id;
+
       baseQty = formatQty(
         multiplyDecimal(enteredQty, unit.conversion_factor),
         3,
@@ -375,11 +386,13 @@ async function computeProductStockTotals(
   const loadedDec = addDecimals(loads);
   const lossesDec = addDecimals(losses);
   const gainsDec = addDecimals(gains);
+
   const soldStr = await getSoldBaseQtyForWorkday(
     workdayId,
     productId,
     transaction,
   );
+
   const soldDec = toMoneyDecimal(soldStr);
 
   // Net adjustment = approved gains - approved losses
@@ -404,6 +417,7 @@ export async function getWorkdayStockSummary(
   workdayId: number,
 ): Promise<ProductStockSummary[]> {
   const workday = await DailyWorkday.findByPk(workdayId);
+
   if (!workday) {
     throw new ServiceError("Workday not found", 404);
   }
@@ -429,6 +443,7 @@ export async function getWorkdayStockSummary(
   ]);
 
   const productIds = new Set<number>();
+
   for (const m of movements) productIds.add(m.product_id);
   for (const r of reconciliations) productIds.add(r.product_id);
   for (const si of recordedSaleItems) productIds.add(si.product_id);
@@ -443,13 +458,16 @@ export async function getWorkdayStockSummary(
   });
 
   const reconByProduct = new Map<number, StockReconciliation>();
+
   for (const r of reconciliations) {
     reconByProduct.set(r.product_id, r);
   }
 
   const summaries: ProductStockSummary[] = [];
+
   for (const product of products) {
     const totals = await computeProductStockTotals(workdayId, product.id);
+
     summaries.push({
       product_id: product.id,
       product_name: product.name,
@@ -471,8 +489,9 @@ export interface RecordPhysicalReturnInput {
 }
 
 /**
- * Records or updates the end-of-day physical return count in StockReconciliation
- * (never in StockMovement), recalculating expected return and discrepancy.
+ * Records or updates the end-of-day physical return count in
+ * StockReconciliation (never in StockMovement), recalculating expected
+ * return and discrepancy.
  */
 export async function recordPhysicalReturnReconciliation(
   input: RecordPhysicalReturnInput,
@@ -482,6 +501,7 @@ export async function recordPhysicalReturnReconciliation(
     input.physical_return_entered_qty,
     "physical_return_entered_qty",
   );
+
   const trimmedExplanation =
     typeof input.explanation === "string" && input.explanation.trim()
       ? input.explanation.trim()
@@ -492,9 +512,11 @@ export async function recordPhysicalReturnReconciliation(
       lock: transaction.LOCK.UPDATE,
       transaction,
     });
+
     if (!workday) {
       throw new ServiceError("Workday not found", 404);
     }
+
     if (workday.status !== "OPEN") {
       throw new ServiceError(
         "Cannot update reconciliation on a CLOSED workday",
@@ -503,21 +525,25 @@ export async function recordPhysicalReturnReconciliation(
     }
 
     const product = await Product.findByPk(input.product_id, { transaction });
+
     if (!product) {
       throw new ServiceError("Product not found", 404);
     }
 
     let physicalReturnBaseQty: string;
+
     if (input.product_unit_id !== undefined && input.product_unit_id !== null) {
       const unit = await ProductUnit.findByPk(input.product_unit_id, {
         transaction,
       });
+
       if (!unit || unit.product_id !== product.id) {
         throw new ServiceError(
           "Product unit does not belong to this product",
           400,
         );
       }
+
       physicalReturnBaseQty = formatQty(
         multiplyDecimal(enteredQty, unit.conversion_factor),
         3,
@@ -636,6 +662,10 @@ export async function recordPhysicalReturnReconciliation(
   });
 }
 
+// ============================================================================
+// WORKDAY CLOSING
+// ============================================================================
+
 export async function closeWorkday(
   workdayId: number,
   userId: number,
@@ -651,9 +681,11 @@ export async function closeWorkday(
       lock: transaction.LOCK.UPDATE,
       transaction,
     });
+
     if (!workday) {
       throw new ServiceError("Workday not found", 404);
     }
+
     if (workday.status === "CLOSED") {
       throw new ServiceError("Workday is already CLOSED", 409);
     }
@@ -685,17 +717,20 @@ export async function closeWorkday(
 
     // Union of products with stock movements, reconciliations, or RECORDED sales
     const activeProductIds = new Set<number>();
+
     for (const m of movements) activeProductIds.add(m.product_id);
     for (const r of reconciliations) activeProductIds.add(r.product_id);
     for (const si of recordedSaleItems) activeProductIds.add(si.product_id);
 
     const reconByProduct = new Map<number, StockReconciliation>();
+
     for (const r of reconciliations) {
       reconByProduct.set(r.product_id, r);
     }
 
     for (const productId of activeProductIds) {
       const recon = reconByProduct.get(productId);
+
       if (!recon) {
         throw new ServiceError(
           `Cannot close workday: missing physical return reconciliation for product ID ${productId}.`,
@@ -708,6 +743,7 @@ export async function closeWorkday(
         productId,
         transaction,
       );
+
       const discrepancyBaseQty = formatQty(
         subtractDecimal(
           recon.physical_return_base_qty,
@@ -731,6 +767,7 @@ export async function closeWorkday(
       recon.net_adjusted_base_qty = totals.net_adjusted_base_qty;
       recon.expected_return_base_qty = totals.expected_return_base_qty;
       recon.discrepancy_base_qty = discrepancyBaseQty;
+
       await recon.save({ transaction });
     }
 
@@ -743,6 +780,7 @@ export async function closeWorkday(
     workday.status = "CLOSED";
     workday.closed_at = new Date();
     workday.closing_notes = trimmedNotes;
+
     await workday.save({ transaction });
 
     await recordAuditLog(
@@ -762,5 +800,205 @@ export async function closeWorkday(
     );
 
     return workday;
+  });
+}
+
+// ============================================================================
+// STOCK DISCREPANCY RESOLUTION CONFIRMATION
+// ============================================================================
+
+function normalizeDiscrepancyResolutionNote(
+  note?: string | null,
+): string | null {
+  if (typeof note !== "string") {
+    return null;
+  }
+
+  const trimmed = note.trim();
+  return trimmed.length > 0 ? trimmed : null;
+}
+
+function assertValidResolutionUserId(userId: number): void {
+  if (!Number.isSafeInteger(userId) || userId <= 0) {
+    throw new ServiceError("Invalid authenticated user ID", 401);
+  }
+}
+
+/**
+ * Records Kenean's confirmation that a nonzero stock discrepancy
+ * was investigated and resolved outside the application.
+ *
+ * This does not modify the original stock quantities or explanation.
+ * Repeating the action updates the confirmation note and creates
+ * an UPDATE audit event.
+ */
+export async function confirmStockDiscrepancyResolution(
+  reconciliationId: number,
+  userId: number,
+  note?: string | null,
+): Promise<StockReconciliation> {
+  if (!Number.isSafeInteger(reconciliationId) || reconciliationId <= 0) {
+    throw new ServiceError("Invalid reconciliation ID", 400);
+  }
+
+  assertValidResolutionUserId(userId);
+
+  const normalizedNote = normalizeDiscrepancyResolutionNote(note);
+
+  return sequelize.transaction(async (transaction: Transaction) => {
+    const reconciliation = await StockReconciliation.findByPk(
+      reconciliationId,
+      {
+        lock: transaction.LOCK.UPDATE,
+        transaction,
+      },
+    );
+
+    if (!reconciliation) {
+      throw new ServiceError("Stock reconciliation not found", 404);
+    }
+
+    // Stock quantity comparison: use the project's 3-decimal quantity format.
+    if (formatQty(reconciliation.discrepancy_base_qty, 3) === "0.000") {
+      throw new ServiceError(
+        "There is no stock discrepancy to confirm as resolved",
+        400,
+      );
+    }
+
+    const wasPreviouslyConfirmed =
+      reconciliation.discrepancy_resolution_confirmed_at !== null;
+
+    const beforeState = {
+      workday_id: reconciliation.workday_id,
+      product_id: reconciliation.product_id,
+      discrepancy_base_qty: reconciliation.discrepancy_base_qty,
+      explanation: reconciliation.explanation,
+      discrepancy_resolution_confirmed_at:
+        reconciliation.discrepancy_resolution_confirmed_at,
+      discrepancy_resolution_confirmed_by:
+        reconciliation.discrepancy_resolution_confirmed_by,
+      discrepancy_resolution_note: reconciliation.discrepancy_resolution_note,
+    };
+
+    reconciliation.discrepancy_resolution_confirmed_at = new Date();
+    reconciliation.discrepancy_resolution_confirmed_by = userId;
+    reconciliation.discrepancy_resolution_note = normalizedNote;
+
+    await reconciliation.save({ transaction });
+
+    const afterState = {
+      workday_id: reconciliation.workday_id,
+      product_id: reconciliation.product_id,
+      discrepancy_base_qty: reconciliation.discrepancy_base_qty,
+      explanation: reconciliation.explanation,
+      discrepancy_resolution_confirmed_at:
+        reconciliation.discrepancy_resolution_confirmed_at,
+      discrepancy_resolution_confirmed_by:
+        reconciliation.discrepancy_resolution_confirmed_by,
+      discrepancy_resolution_note: reconciliation.discrepancy_resolution_note,
+    };
+
+    await recordAuditLog(
+      {
+        user_id: userId,
+        entity_type: "stock_reconciliation",
+        entity_id: String(reconciliation.id),
+        action: wasPreviouslyConfirmed
+          ? "UPDATE_DISCREPANCY_RESOLUTION"
+          : "CONFIRM_DISCREPANCY_RESOLUTION",
+        before_state: beforeState,
+        after_state: afterState,
+      },
+      transaction,
+    );
+
+    return reconciliation;
+  });
+}
+
+/**
+ * Withdraws a previously recorded discrepancy resolution confirmation.
+ *
+ * The original discrepancy and explanation remain unchanged.
+ * The withdrawal reason is recorded in the audit log.
+ */
+export async function withdrawStockDiscrepancyResolution(
+  reconciliationId: number,
+  userId: number,
+  reason?: string | null,
+): Promise<StockReconciliation> {
+  if (!Number.isSafeInteger(reconciliationId) || reconciliationId <= 0) {
+    throw new ServiceError("Invalid reconciliation ID", 400);
+  }
+
+  assertValidResolutionUserId(userId);
+
+  const normalizedReason = normalizeDiscrepancyResolutionNote(reason);
+
+  return sequelize.transaction(async (transaction: Transaction) => {
+    const reconciliation = await StockReconciliation.findByPk(
+      reconciliationId,
+      {
+        lock: transaction.LOCK.UPDATE,
+        transaction,
+      },
+    );
+
+    if (!reconciliation) {
+      throw new ServiceError("Stock reconciliation not found", 404);
+    }
+
+    if (reconciliation.discrepancy_resolution_confirmed_at === null) {
+      throw new ServiceError(
+        "There is no discrepancy resolution confirmation to withdraw",
+        409,
+      );
+    }
+
+    const beforeState = {
+      workday_id: reconciliation.workday_id,
+      product_id: reconciliation.product_id,
+      discrepancy_base_qty: reconciliation.discrepancy_base_qty,
+      explanation: reconciliation.explanation,
+      discrepancy_resolution_confirmed_at:
+        reconciliation.discrepancy_resolution_confirmed_at,
+      discrepancy_resolution_confirmed_by:
+        reconciliation.discrepancy_resolution_confirmed_by,
+      discrepancy_resolution_note: reconciliation.discrepancy_resolution_note,
+    };
+
+    reconciliation.discrepancy_resolution_confirmed_at = null;
+    reconciliation.discrepancy_resolution_confirmed_by = null;
+    reconciliation.discrepancy_resolution_note = null;
+
+    await reconciliation.save({ transaction });
+
+    const afterState = {
+      workday_id: reconciliation.workday_id,
+      product_id: reconciliation.product_id,
+      discrepancy_base_qty: reconciliation.discrepancy_base_qty,
+      explanation: reconciliation.explanation,
+      discrepancy_resolution_confirmed_at:
+        reconciliation.discrepancy_resolution_confirmed_at,
+      discrepancy_resolution_confirmed_by:
+        reconciliation.discrepancy_resolution_confirmed_by,
+      discrepancy_resolution_note: reconciliation.discrepancy_resolution_note,
+      withdrawal_reason: normalizedReason,
+    };
+
+    await recordAuditLog(
+      {
+        user_id: userId,
+        entity_type: "stock_reconciliation",
+        entity_id: String(reconciliation.id),
+        action: "WITHDRAW_DISCREPANCY_RESOLUTION",
+        before_state: beforeState,
+        after_state: afterState,
+      },
+      transaction,
+    );
+
+    return reconciliation;
   });
 }

@@ -70,6 +70,13 @@ StockReconciliation.belongsTo(DailyWorkday, {
   as: "workday",
 });
 
+StockReconciliation.belongsTo(User, {
+  foreignKey: "discrepancy_resolution_confirmed_by",
+  as: "discrepancyResolutionConfirmedByUser",
+  onDelete: "RESTRICT",
+  onUpdate: "RESTRICT",
+});
+
 Product.hasMany(StockReconciliation, {
   foreignKey: "product_id",
   as: "reconciliations",
@@ -314,6 +321,13 @@ DailyWorkday.hasOne(DailyFinancialSettlement, {
 DailyFinancialSettlement.belongsTo(DailyWorkday, {
   foreignKey: "workday_id",
   as: "workday",
+});
+
+DailyFinancialSettlement.belongsTo(User, {
+  foreignKey: "shortage_resolution_confirmed_by",
+  as: "shortageResolutionConfirmedByUser",
+  onDelete: "RESTRICT",
+  onUpdate: "RESTRICT",
 });
 
 export {

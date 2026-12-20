@@ -45,6 +45,183 @@ function formatInBusinessTimezone(date: Date): string {
   }).format(date);
 }
 
+function normalizeResolutionNote(note?: string | null): string | null {
+  if (note === undefined || note === null) return null;
+  if (typeof note !== "string") {
+    throw new ServiceError("note must be a string or null", 400);
+  }
+
+  const trimmed = note.trim();
+  return trimmed.length > 0 ? trimmed : null;
+}
+
+export async function confirmWorkdayShortageResolution(
+  workdayId: number,
+  userId: number,
+  note?: string | null,
+): Promise<DailyFinancialSettlement> {
+  const actorId = assertValidAuthenticatedUserId(userId);
+
+  if (!Number.isInteger(workdayId) || workdayId <= 0) {
+    throw new ServiceError("Invalid workdayId", 400);
+  }
+
+  const normalizedNote = normalizeResolutionNote(note);
+
+  return sequelize.transaction(async (transaction: Transaction) => {
+    const workday = await DailyWorkday.findByPk(workdayId, {
+      lock: transaction.LOCK.UPDATE,
+      transaction,
+    });
+
+    if (!workday) {
+      throw new ServiceError("Workday not found", 404);
+    }
+
+    const settlement = await ensureSettlementRowLocked(workday.id, transaction);
+
+    if (settlement.settlement_status !== "SHORTAGE_PENALIZED") {
+      throw new ServiceError(
+        "Shortage resolution can only be confirmed for SHORTAGE_PENALIZED settlements",
+        409,
+      );
+    }
+
+    if (!toMoneyDecimal(settlement.company_shortage_amount).gt(0)) {
+      throw new ServiceError(
+        "Shortage resolution can only be confirmed when the company shortage is greater than zero",
+        409,
+      );
+    }
+
+    const isUpdate = settlement.shortage_resolution_confirmed_at !== null;
+
+    const beforeState = {
+      shortage_resolution_confirmed_at:
+        settlement.shortage_resolution_confirmed_at
+          ? new Date(settlement.shortage_resolution_confirmed_at).toISOString()
+          : null,
+      shortage_resolution_confirmed_by:
+        settlement.shortage_resolution_confirmed_by,
+      shortage_resolution_note: settlement.shortage_resolution_note,
+    };
+
+    const confirmedAt = new Date();
+
+    settlement.shortage_resolution_confirmed_at = confirmedAt;
+    settlement.shortage_resolution_confirmed_by = actorId;
+    settlement.shortage_resolution_note = normalizedNote;
+
+    await settlement.save({ transaction });
+
+    await recordAuditLog(
+      {
+        user_id: actorId,
+        entity_type: "daily_financial_settlement",
+        entity_id: String(settlement.id),
+        action: isUpdate
+          ? "UPDATE_SHORTAGE_RESOLUTION"
+          : "CONFIRM_SHORTAGE_RESOLUTION",
+        before_state: beforeState,
+        after_state: {
+          workday_id: workday.id,
+          settlement_status: settlement.settlement_status,
+          company_shortage_amount: settlement.company_shortage_amount,
+          penalty_amount: settlement.penalty_amount,
+          shortage_resolution_confirmed_at: confirmedAt.toISOString(),
+          shortage_resolution_confirmed_by: actorId,
+          shortage_resolution_note: normalizedNote,
+        },
+      },
+      transaction,
+    );
+
+    return settlement;
+  });
+}
+
+export async function withdrawWorkdayShortageResolution(
+  workdayId: number,
+  userId: number,
+  reason?: string | null,
+): Promise<DailyFinancialSettlement> {
+  const actorId = assertValidAuthenticatedUserId(userId);
+
+  if (!Number.isInteger(workdayId) || workdayId <= 0) {
+    throw new ServiceError("Invalid workdayId", 400);
+  }
+
+  const normalizedReason = normalizeResolutionNote(reason);
+
+  return sequelize.transaction(async (transaction: Transaction) => {
+    const workday = await DailyWorkday.findByPk(workdayId, {
+      lock: transaction.LOCK.UPDATE,
+      transaction,
+    });
+
+    if (!workday) {
+      throw new ServiceError("Workday not found", 404);
+    }
+
+    const settlement = await ensureSettlementRowLocked(workday.id, transaction);
+
+    if (
+      settlement.settlement_status !== "SHORTAGE_PENALIZED" ||
+      !toMoneyDecimal(settlement.company_shortage_amount).gt(0)
+    ) {
+      throw new ServiceError(
+        "Shortage resolution can only be withdrawn for a finalized settlement with a positive shortage",
+        409,
+      );
+    }
+
+    if (settlement.shortage_resolution_confirmed_at === null) {
+      throw new ServiceError(
+        "No shortage resolution confirmation exists to withdraw",
+        409,
+      );
+    }
+
+    const beforeState = {
+      shortage_resolution_confirmed_at: new Date(
+        settlement.shortage_resolution_confirmed_at,
+      ).toISOString(),
+      shortage_resolution_confirmed_by:
+        settlement.shortage_resolution_confirmed_by,
+      shortage_resolution_note: settlement.shortage_resolution_note,
+    };
+
+    settlement.shortage_resolution_confirmed_at = null;
+    settlement.shortage_resolution_confirmed_by = null;
+    settlement.shortage_resolution_note = null;
+
+    await settlement.save({ transaction });
+
+    await recordAuditLog(
+      {
+        user_id: actorId,
+        entity_type: "daily_financial_settlement",
+        entity_id: String(settlement.id),
+        action: "WITHDRAW_SHORTAGE_RESOLUTION",
+        before_state: beforeState,
+        after_state: {
+          workday_id: workday.id,
+          settlement_status: settlement.settlement_status,
+          company_shortage_amount: settlement.company_shortage_amount,
+          penalty_amount: settlement.penalty_amount,
+          shortage_resolution_confirmed_at: null,
+          shortage_resolution_confirmed_by: null,
+          shortage_resolution_note: null,
+          withdrawal_reason: normalizedReason,
+        },
+      },
+      transaction,
+    );
+
+    return settlement;
+  });
+}
+
 /**
  * Ensures a DailyFinancialSettlement row exists for workdayId and locks it.
  * Must be called inside an active transaction after DailyWorkday lock is acquired.

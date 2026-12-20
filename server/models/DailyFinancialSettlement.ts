@@ -17,6 +17,9 @@ export interface DailyFinancialSettlementAttributes {
   penalty_rate: string;
   penalty_amount: string;
   settled_at: Date | null;
+  shortage_resolution_confirmed_at: Date | null;
+  shortage_resolution_confirmed_by: number | null;
+  shortage_resolution_note: string | null;
   created_at?: Date;
   updated_at?: Date;
 }
@@ -34,6 +37,9 @@ export type DailyFinancialSettlementCreationAttributes = Optional<
   | "penalty_rate"
   | "penalty_amount"
   | "settled_at"
+  | "shortage_resolution_confirmed_at"
+  | "shortage_resolution_confirmed_by"
+  | "shortage_resolution_note"
   | "created_at"
   | "updated_at"
 >;
@@ -57,6 +63,9 @@ export class DailyFinancialSettlement
   declare penalty_rate: string;
   declare penalty_amount: string;
   declare settled_at: Date | null;
+  declare shortage_resolution_confirmed_at: Date | null;
+  declare shortage_resolution_confirmed_by: number | null;
+  declare shortage_resolution_note: string | null;
   declare readonly created_at: Date;
   declare readonly updated_at: Date;
 }
@@ -153,6 +162,24 @@ DailyFinancialSettlement.init(
     },
     settled_at: {
       type: DataTypes.DATE,
+      allowNull: true,
+    },
+    shortage_resolution_confirmed_at: {
+      type: DataTypes.DATE,
+      allowNull: true,
+    },
+    shortage_resolution_confirmed_by: {
+      type: DataTypes.INTEGER.UNSIGNED,
+      allowNull: true,
+      references: {
+        model: "users",
+        key: "id",
+      },
+      onDelete: "RESTRICT",
+      onUpdate: "RESTRICT",
+    },
+    shortage_resolution_note: {
+      type: DataTypes.TEXT,
       allowNull: true,
     },
   },

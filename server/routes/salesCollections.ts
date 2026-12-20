@@ -30,7 +30,9 @@ import {
 import {
   computeDailyFinancialSummary,
   configureWorkdayFinancialDeadline,
+  confirmWorkdayShortageResolution,
   finalizeWorkdayFinancialSettlement,
+  withdrawWorkdayShortageResolution,
 } from "../services/financialSettlementService.js";
 import {
   CustomerPayment,
@@ -759,6 +761,48 @@ router.post(
         workdayId,
         userId,
         evaluatedAt,
+      );
+      res.status(200).json({ settlement });
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+router.post(
+  "/financial-settlements/:workdayId/resolution",
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const userId = getAuthenticatedUserId(req);
+      const workdayId = parsePositiveInt(req.params.workdayId, "workday id");
+      const body = (req.body ?? {}) as Record<string, unknown>;
+      const note = parseOptionalString(body.note, "note");
+
+      const settlement = await confirmWorkdayShortageResolution(
+        workdayId,
+        userId,
+        note,
+      );
+      res.status(200).json({ settlement });
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+router.post(
+  "/financial-settlements/:workdayId/resolution/withdraw",
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const userId = getAuthenticatedUserId(req);
+      const workdayId = parsePositiveInt(req.params.workdayId, "workday id");
+      const body = (req.body ?? {}) as Record<string, unknown>;
+      const reason = parseOptionalString(body.reason, "reason");
+
+      const settlement = await withdrawWorkdayShortageResolution(
+        workdayId,
+        userId,
+        reason,
       );
       res.status(200).json({ settlement });
     } catch (err) {

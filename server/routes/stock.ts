@@ -11,10 +11,12 @@ import type {
 } from "../models/index.js";
 import { ServiceError } from "../services/catalogService.js";
 import {
+  confirmStockDiscrepancyResolution,
   getWorkdayStockSummary,
   listWorkdayMovements,
   recordPhysicalReturnReconciliation,
   recordStockMovement,
+  withdrawStockDiscrepancyResolution,
 } from "../services/workdayStockService.js";
 
 const router = Router();
@@ -191,6 +193,72 @@ router.post(
           explanation: body.explanation as string | null | undefined,
         },
         userId,
+      );
+
+      res.status(200).json({ reconciliation });
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+router.post(
+  "/reconciliation/:id/resolution",
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const userId = getAuthenticatedUserId(req);
+      const reconciliationId = parsePositiveInt(
+        req.params.id,
+        "reconciliation id",
+      );
+
+      const body = (req.body ?? {}) as Record<string, unknown>;
+
+      if (
+        body.note !== undefined &&
+        body.note !== null &&
+        typeof body.note !== "string"
+      ) {
+        throw new ServiceError("note must be a string or null", 400);
+      }
+
+      const reconciliation = await confirmStockDiscrepancyResolution(
+        reconciliationId,
+        userId,
+        body.note as string | null | undefined,
+      );
+
+      res.status(200).json({ reconciliation });
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+router.post(
+  "/reconciliation/:id/resolution/withdraw",
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const userId = getAuthenticatedUserId(req);
+      const reconciliationId = parsePositiveInt(
+        req.params.id,
+        "reconciliation id",
+      );
+
+      const body = (req.body ?? {}) as Record<string, unknown>;
+
+      if (
+        body.reason !== undefined &&
+        body.reason !== null &&
+        typeof body.reason !== "string"
+      ) {
+        throw new ServiceError("reason must be a string or null", 400);
+      }
+
+      const reconciliation = await withdrawStockDiscrepancyResolution(
+        reconciliationId,
+        userId,
+        body.reason as string | null | undefined,
       );
 
       res.status(200).json({ reconciliation });

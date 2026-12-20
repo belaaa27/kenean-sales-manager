@@ -13,6 +13,9 @@ export interface StockReconciliationAttributes {
   physical_return_base_qty: string;
   discrepancy_base_qty: string;
   explanation: string | null;
+  discrepancy_resolution_confirmed_at: Date | null;
+  discrepancy_resolution_confirmed_by: number | null;
+  discrepancy_resolution_note: string | null;
   created_at?: Date;
   updated_at?: Date;
 }
@@ -24,6 +27,9 @@ export type StockReconciliationCreationAttributes = Optional<
   | "sold_base_qty"
   | "net_adjusted_base_qty"
   | "explanation"
+  | "discrepancy_resolution_confirmed_at"
+  | "discrepancy_resolution_confirmed_by"
+  | "discrepancy_resolution_note"
   | "created_at"
   | "updated_at"
 >;
@@ -45,6 +51,9 @@ export class StockReconciliation
   declare physical_return_base_qty: string;
   declare discrepancy_base_qty: string;
   declare explanation: string | null;
+  declare discrepancy_resolution_confirmed_at: Date | null;
+  declare discrepancy_resolution_confirmed_by: number | null;
+  declare discrepancy_resolution_note: string | null;
   declare readonly created_at: Date;
   declare readonly updated_at: Date;
 }
@@ -112,6 +121,24 @@ StockReconciliation.init(
       allowNull: false,
     },
     explanation: {
+      type: DataTypes.TEXT,
+      allowNull: true,
+    },
+    discrepancy_resolution_confirmed_at: {
+      type: DataTypes.DATE,
+      allowNull: true,
+    },
+    discrepancy_resolution_confirmed_by: {
+      type: DataTypes.INTEGER.UNSIGNED,
+      allowNull: true,
+      references: {
+        model: "users",
+        key: "id",
+      },
+      onDelete: "RESTRICT",
+      onUpdate: "RESTRICT",
+    },
+    discrepancy_resolution_note: {
       type: DataTypes.TEXT,
       allowNull: true,
     },
