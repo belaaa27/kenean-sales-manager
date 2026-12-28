@@ -81,6 +81,7 @@ AuditLog.init(
   {
     sequelize,
     tableName: "audit_logs",
+    createdAt: "created_at",
     updatedAt: false,
     indexes: [
       {

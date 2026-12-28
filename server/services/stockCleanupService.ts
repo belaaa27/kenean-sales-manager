@@ -122,6 +122,7 @@ function parseStrictPositiveIntIdArray(
   }
 
   const seen = new Set<number>();
+
   for (const item of rawIds) {
     if (typeof item !== "number" || !Number.isInteger(item) || item <= 0) {
       throw new ServiceError(
@@ -129,12 +130,14 @@ function parseStrictPositiveIntIdArray(
         statusCode,
       );
     }
+
     if (seen.has(item)) {
       throw new ServiceError(
         `Duplicate ID detected in ${fieldName}.`,
         statusCode,
       );
     }
+
     seen.add(item);
   }
 
@@ -161,6 +164,7 @@ function parseStrictMovementWorkdayPairs(
         409,
       );
     }
+
     const candidate = entry as Record<string, unknown>;
     const id = candidate.id;
     const workdayId = candidate.workday_id;
@@ -185,6 +189,7 @@ function parseStrictMovementWorkdayPairs(
         409,
       );
     }
+
     seenIds.add(id);
     pairs.push({ id, workday_id: workdayId });
   }
@@ -209,9 +214,10 @@ export interface CleanupEligibilityPreview {
 }
 
 /**
- * Evaluates closed workdays whose work_date is <= today (Africa/Addis_Ababa) minus 10 days,
- * still have stock_movements rows, and possess complete stock_reconciliations snapshots
- * for every product present in those movements.
+ * Evaluates closed workdays whose work_date is <= today
+ * (Africa/Addis_Ababa) minus 10 days, still have stock_movements rows,
+ * and possess complete stock_reconciliations snapshots for every
+ * product present in those movements.
  */
 async function findEligibleWorkdaysInternal(
   cutoffWorkDate: string,
@@ -255,6 +261,7 @@ async function findEligibleWorkdaysInternal(
     const reconciledProducts = new Set<number>(
       reconciliations.map((r) => r.product_id),
     );
+
     const hasCompleteReconciliations = movements.every((m) =>
       reconciledProducts.has(m.product_id),
     );
@@ -271,6 +278,7 @@ async function findEligibleWorkdaysInternal(
       reconciliations_count: reconciliations.length,
       has_complete_reconciliations: true,
     });
+
     totalMovements += movements.length;
   }
 
@@ -279,6 +287,7 @@ async function findEligibleWorkdaysInternal(
 
 export async function previewEligibleStockCleanup(): Promise<CleanupEligibilityPreview> {
   const cutoffWorkDate = getCleanupCutoffDate();
+
   const { eligible, totalMovements } =
     await findEligibleWorkdaysInternal(cutoffWorkDate);
 
@@ -308,9 +317,10 @@ export interface StockCleanupExportResult {
 }
 
 /**
- * Generates a complete JSON backup of eligible stock_movements and their preserved
- * stock_reconciliations snapshots, and issues a single-use hashed confirmation token
- * recorded in stock_cleanup_logs.
+ * Generates a complete JSON backup of eligible stock_movements and their
+ * preserved stock_reconciliations snapshots.
+ *
+ * This is the legacy stock-movements-only cleanup workflow.
  */
 export async function exportEligibleStockCleanup(
   userId: number,
@@ -380,6 +390,7 @@ export async function exportEligibleStockCleanup(
     ]);
 
     const canonicalSnapshot = buildCanonicalMovementSnapshot(movements);
+
     if (
       canonicalSnapshot.length === 0 ||
       canonicalSnapshot.length !== movements.length
@@ -391,12 +402,15 @@ export async function exportEligibleStockCleanup(
     }
 
     const exportedMovementIds = canonicalSnapshot.map((entry) => entry.id);
+
     const exportedMovementWorkdays: ExportedMovementWorkdayPair[] =
       canonicalSnapshot.map((entry) => ({
         id: entry.id,
         workday_id: entry.workday_id,
       }));
+
     const exportedMovementsCount = canonicalSnapshot.length;
+
     const movementSnapshotFingerprint =
       computeMovementSnapshotFingerprint(canonicalSnapshot);
 
@@ -407,10 +421,12 @@ export async function exportEligibleStockCleanup(
     const cleanupLog = await StockCleanupLog.create(
       {
         user_id: userId,
+        cleanup_scope: "STOCK_MOVEMENTS_ONLY",
         confirmation_token_hash: tokenHash,
         target_workday_ids: targetWorkdayIds,
         cutoff_work_date: cutoffWorkDate,
         deleted_movements_count: 0,
+        snapshot_fingerprint: movementSnapshotFingerprint,
         status: "EXPORTED",
         exported_at: now,
         executed_at: null,
@@ -472,11 +488,13 @@ export interface ExecuteStockCleanupResult {
 }
 
 /**
- * Executes transactional deletion of eligible stock_movements rows ONLY after:
- * 1. Verifying a valid, unexpired, single-use EXPORTED confirmation token owned by the user.
- * 2. Locking target workdays and re-verifying CLOSED status, >= 10-day age in Africa/Addis_Ababa,
- *    and presence of complete StockReconciliation snapshots inside the transaction.
- * 3. Preserving daily_workdays, stock_reconciliations, and audit_logs untouched.
+ * Executes transactional deletion of stock_movements rows ONLY after:
+ * 1. Verifying a valid, unexpired, single-use EXPORTED token owned by the user.
+ * 2. Verifying the cleanup log belongs to the legacy stock-only scope.
+ * 3. Locking target workdays and re-verifying eligibility.
+ * 4. Matching the current movement snapshot against the exported snapshot.
+ *
+ * DailyWorkday, StockReconciliation, and AuditLog rows are preserved.
  */
 export async function executeStockCleanup(
   confirmationToken: string,
@@ -504,6 +522,14 @@ export async function executeStockCleanup(
       throw new ServiceError(
         "Invalid or unrecognized cleanup confirmation token.",
         403,
+      );
+    }
+
+    // Prevent this legacy endpoint from executing a full-retention export.
+    if (cleanupLog.cleanup_scope !== "STOCK_MOVEMENTS_ONLY") {
+      throw new ServiceError(
+        "This export does not belong to the legacy stock-only cleanup workflow.",
+        409,
       );
     }
 
@@ -549,16 +575,19 @@ export async function executeStockCleanup(
     }
 
     const exportAfterState = exportAuditLog.after_state;
+
     const exportedMovementIds = parseStrictPositiveIntIdArray(
       exportAfterState.exported_movement_ids,
       "exported_movement_ids",
       409,
     );
+
     const exportedMovementWorkdays = parseStrictMovementWorkdayPairs(
       exportAfterState.exported_movement_workdays,
     );
 
     const rawExportedCount = exportAfterState.exported_movements_count;
+
     if (
       typeof rawExportedCount !== "number" ||
       !Number.isInteger(rawExportedCount) ||
@@ -588,11 +617,20 @@ export async function executeStockCleanup(
       );
     }
 
+    // Also verify the fingerprint saved directly on the cleanup log.
+    if (cleanupLog.snapshot_fingerprint !== expectedFingerprint) {
+      throw new ServiceError(
+        "Cleanup log fingerprint does not match its export audit snapshot. Please generate a fresh backup export.",
+        409,
+      );
+    }
+
     const targetIds = parseStrictPositiveIntIdArray(
       cleanupLog.target_workday_ids,
       "target_workday_ids",
       409,
     );
+
     const auditTargetIds = parseStrictPositiveIntIdArray(
       exportAfterState.target_workday_ids,
       "audit target_workday_ids",
@@ -609,7 +647,7 @@ export async function executeStockCleanup(
       );
     }
 
-    // Lock the candidate workdays and re-verify every invariant inside the transaction
+    // Lock the candidate workdays and re-verify every invariant.
     const workdays = await DailyWorkday.findAll({
       where: { id: targetIds },
       lock: transaction.LOCK.UPDATE,
@@ -623,6 +661,7 @@ export async function executeStockCleanup(
       if (workday.status !== "CLOSED") {
         continue;
       }
+
       if (workday.work_date > currentCutoffDate) {
         continue;
       }
@@ -646,6 +685,7 @@ export async function executeStockCleanup(
       const reconciledProducts = new Set<number>(
         reconciliations.map((r) => r.product_id),
       );
+
       const allProductsReconciled = movements.every((m) =>
         reconciledProducts.has(m.product_id),
       );
@@ -670,6 +710,7 @@ export async function executeStockCleanup(
 
     const currentCanonicalSnapshot =
       buildCanonicalMovementSnapshot(currentMovements);
+
     const currentFingerprint = computeMovementSnapshotFingerprint(
       currentCanonicalSnapshot,
     );
@@ -708,6 +749,7 @@ export async function executeStockCleanup(
     cleanupLog.status = "EXECUTED";
     cleanupLog.deleted_movements_count = deletedCount;
     cleanupLog.executed_at = now;
+
     await cleanupLog.save({ transaction });
 
     await recordAuditLog(
@@ -718,12 +760,14 @@ export async function executeStockCleanup(
         action: "EXECUTE",
         before_state: {
           status: "EXPORTED",
+          cleanup_scope: "STOCK_MOVEMENTS_ONLY",
           target_workday_ids: targetIds,
           exported_movements_count: exportedMovementIds.length,
           movement_ids_fingerprint: expectedFingerprint,
         },
         after_state: {
           status: "EXECUTED",
+          cleanup_scope: "STOCK_MOVEMENTS_ONLY",
           verified_workday_ids: verifiedWorkdayIds,
           cutoff_work_date: currentCutoffDate,
           deleted_movements_count: deletedCount,

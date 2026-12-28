@@ -1,37 +1,29 @@
-import { DataTypes, Model, type Optional } from "sequelize";
+import { DataTypes, Model } from "sequelize";
+import type {
+  CreationOptional,
+  InferAttributes,
+  InferCreationAttributes,
+} from "sequelize";
 import { sequelize } from "../config/database.js";
 
 export type StockCleanupStatus = "EXPORTED" | "EXECUTED";
+export type CleanupScope = "STOCK_MOVEMENTS_ONLY" | "RETENTION_WORKDAY";
 
-export interface StockCleanupLogAttributes {
-  id: number;
-  user_id: number;
-  confirmation_token_hash: string;
-  target_workday_ids: number[];
-  cutoff_work_date: string;
-  deleted_movements_count: number;
-  status: StockCleanupStatus;
-  exported_at: Date;
-  executed_at: Date | null;
-}
-
-export type StockCleanupLogCreationAttributes = Optional<
-  StockCleanupLogAttributes,
-  "id" | "deleted_movements_count" | "status" | "executed_at"
->;
-
-export class StockCleanupLog
-  extends Model<StockCleanupLogAttributes, StockCleanupLogCreationAttributes>
-  implements StockCleanupLogAttributes
-{
-  declare id: number;
+export class StockCleanupLog extends Model<
+  InferAttributes<StockCleanupLog>,
+  InferCreationAttributes<StockCleanupLog>
+> {
+  declare id: CreationOptional<number>;
   declare user_id: number;
+  declare cleanup_scope: CreationOptional<CleanupScope>;
   declare confirmation_token_hash: string;
   declare target_workday_ids: number[];
   declare cutoff_work_date: string;
-  declare deleted_movements_count: number;
-  declare status: StockCleanupStatus;
+  declare deleted_movements_count: CreationOptional<number>;
+  declare snapshot_fingerprint: CreationOptional<string | null>;
+  declare status: CreationOptional<StockCleanupStatus>;
   declare exported_at: Date;
+  declare acknowledged_at: Date | null;
   declare executed_at: Date | null;
 }
 
@@ -52,6 +44,11 @@ StockCleanupLog.init(
       onDelete: "RESTRICT",
       onUpdate: "RESTRICT",
     },
+    cleanup_scope: {
+      type: DataTypes.STRING(32),
+      allowNull: false,
+      defaultValue: "STOCK_MOVEMENTS_ONLY",
+    },
     confirmation_token_hash: {
       type: DataTypes.STRING(64),
       allowNull: false,
@@ -70,6 +67,11 @@ StockCleanupLog.init(
       allowNull: false,
       defaultValue: 0,
     },
+    snapshot_fingerprint: {
+      type: DataTypes.CHAR(64),
+      allowNull: true,
+      defaultValue: null,
+    },
     status: {
       type: DataTypes.ENUM("EXPORTED", "EXECUTED"),
       allowNull: false,
@@ -79,9 +81,15 @@ StockCleanupLog.init(
       type: DataTypes.DATE,
       allowNull: false,
     },
+    acknowledged_at: {
+      type: DataTypes.DATE,
+      allowNull: true,
+      defaultValue: null,
+    },
     executed_at: {
       type: DataTypes.DATE,
       allowNull: true,
+      defaultValue: null,
     },
   },
   {
@@ -92,6 +100,10 @@ StockCleanupLog.init(
       {
         name: "idx_stock_cleanup_logs_user_status",
         fields: ["user_id", "status"],
+      },
+      {
+        name: "idx_stock_cleanup_logs_scope_status",
+        fields: ["cleanup_scope", "status"],
       },
     ],
   },

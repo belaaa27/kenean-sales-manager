@@ -20,6 +20,7 @@ import { useOnlineStatus } from "./hooks/useOnlineStatus";
 import { CustomersPage } from "./pages/CustomersPage";
 import { LoginPage } from "./pages/LoginPage";
 import { ProductsPage } from "./pages/ProductsPage";
+import { SettingsPage } from "./pages/SettingsPage";
 import { StockPage } from "./pages/StockPage";
 import { WorkdaysPage } from "./pages/WorkdaysPage";
 import "./App.css";
@@ -42,7 +43,8 @@ type ActivePageKey =
   | "customers"
   | "products"
   | "stock"
-  | "workdays";
+  | "workdays"
+  | "settings";
 
 interface NavItem {
   key: NavKey;
@@ -282,7 +284,7 @@ const NAV_ITEMS: NavItem[] = [
   {
     key: "settings",
     label: "Settings",
-    available: false,
+    available: true,
     icon: (
       <svg
         className="h-5 w-5 shrink-0"
@@ -508,7 +510,8 @@ function AuthenticatedWorkspace() {
         item.key === "customers" ||
         item.key === "products" ||
         item.key === "stock" ||
-        item.key === "workdays")
+        item.key === "workdays" ||
+        item.key === "settings")
     ) {
       setActivePage(item.key);
       setNavNotice(null);
@@ -538,7 +541,9 @@ function AuthenticatedWorkspace() {
               ? "Stock Management"
               : activePage === "workdays"
                 ? "Workday Management"
-                : "Dashboard";
+                : activePage === "settings"
+                  ? "Settings"
+                  : "Dashboard";
   const pageBadge =
     activePage === "sales"
       ? "Sales"
@@ -552,7 +557,9 @@ function AuthenticatedWorkspace() {
               ? "Stock"
               : activePage === "workdays"
                 ? "Workdays"
-                : "Overview";
+                : activePage === "settings"
+                  ? "Retention"
+                  : "Overview";
   const pageDescription =
     activePage === "sales"
       ? "Record sales against an OPEN workday, inspect sale balances, and void unallocated sales"
@@ -566,7 +573,9 @@ function AuthenticatedWorkspace() {
               ? "Workday base-unit stock overview, physical-return reconciliation, and movements"
               : activePage === "workdays"
                 ? "Open, monitor, and close daily business workdays in Africa/Addis_Ababa"
-                : "Kenean's Personal Sales & Collection Manager";
+                : activePage === "settings"
+                  ? "Data management and read-only workday retention eligibility preview"
+                  : "Kenean's Personal Sales & Collection Manager";
 
   const renderNavList = (isCollapsedDesktop: boolean) => (
     <nav
@@ -1053,6 +1062,8 @@ function AuthenticatedWorkspace() {
             <StockPage />
           ) : activePage === "workdays" ? (
             <WorkdaysPage />
+          ) : activePage === "settings" ? (
+            <SettingsPage />
           ) : isSalesCollectionsActive ? (
             <div className="space-y-4">
               <div className="ks-surface-card flex flex-wrap items-center justify-between gap-3 rounded-2xl px-4 py-3">

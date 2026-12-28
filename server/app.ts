@@ -12,6 +12,7 @@ import { sequelize } from "./config/database.js";
 import authRoutes from "./routes/auth.js";
 import catalogRoutes from "./routes/catalog.js";
 import healthRoutes from "./routes/health.js";
+import retentionRoutes from "./routes/retention.js";
 import stockRoutes from "./routes/stock.js";
 import stockCleanupRoutes from "./routes/stockCleanup.js";
 import workdaysRoutes from "./routes/workdays.js";
@@ -94,6 +95,7 @@ app.use("/api/v1/catalog", catalogRoutes);
 app.use("/api/v1/workdays", workdaysRoutes);
 app.use("/api/v1/stock", stockRoutes);
 app.use("/api/v1/stock-cleanup", stockCleanupRoutes);
+app.use("/api/v1/retention", retentionRoutes);
 app.use("/api/v1", salesCollectionsRoutes);
 app.use("/api/v1/dashboard", dashboardRoutes);
 
