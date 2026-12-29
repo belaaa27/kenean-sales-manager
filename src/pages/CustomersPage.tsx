@@ -18,7 +18,7 @@ type StatusFilter = "active" | "all" | "inactive";
 
 interface CustomerFormValues {
   name: string;
-  business_type: string;
+  city: string;
   phone: string;
   notes: string;
 }
@@ -31,7 +31,7 @@ interface PendingCustomerStatusChange {
 
 function validateCustomerForm(values: CustomerFormValues): string | null {
   const name = values.name.trim();
-  const businessType = values.business_type.trim();
+  const city = values.city.trim();
   const phone = values.phone.trim();
 
   if (!name) return "Customer name is required.";
@@ -39,9 +39,9 @@ function validateCustomerForm(values: CustomerFormValues): string | null {
     return "Customer name must not exceed 150 characters.";
   }
 
-  if (!businessType) return "Business type is required.";
-  if (businessType.length > 64) {
-    return "Business type must not exceed 64 characters.";
+  if (!city) return "City is required.";
+  if (city.length > 100) {
+    return "City must not exceed 100 characters.";
   }
 
   if (phone.length > 32) {
@@ -66,8 +66,7 @@ export function CustomersPage() {
   // Filters: defaults to active customers (matching GET /api/v1/catalog/customers default).
   // Switching to "all" or "inactive" fetches ?includeInactive=true from the backend.
   const [searchQuery, setSearchQuery] = useState<string>("");
-  const [selectedBusinessType, setSelectedBusinessType] =
-    useState<string>("all");
+  const [selectedCity, setSelectedCity] = useState<string>("all");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("active");
 
   // Create / Edit Customer Modal
@@ -75,7 +74,7 @@ export function CustomersPage() {
   const [editingCustomer, setEditingCustomer] = useState<Customer | null>(null);
   const [customerForm, setCustomerForm] = useState<CustomerFormValues>({
     name: "",
-    business_type: "",
+    city: "",
     phone: "",
     notes: "",
   });
@@ -198,11 +197,12 @@ export function CustomersPage() {
     };
   }, [customers]);
 
-  const businessTypes = useMemo(() => {
+  const cities = useMemo(() => {
     const unique = new Set<string>();
     for (const customer of customers) {
-      if (customer.business_type.trim()) {
-        unique.add(customer.business_type.trim());
+      const city = customer.city?.trim();
+      if (city) {
+        unique.add(city);
       }
     }
     return Array.from(unique).sort((a, b) => a.localeCompare(b));
@@ -214,34 +214,32 @@ export function CustomersPage() {
     return customers.filter((customer) => {
       if (statusFilter === "active" && !customer.is_active) return false;
       if (statusFilter === "inactive" && customer.is_active) return false;
-      if (
-        selectedBusinessType !== "all" &&
-        customer.business_type.trim() !== selectedBusinessType
-      ) {
+      const customerCity = (customer.city ?? "").trim();
+      if (selectedCity !== "all" && customerCity !== selectedCity) {
         return false;
       }
       if (normalizedSearch) {
         const matchesName = customer.name
           .toLowerCase()
           .includes(normalizedSearch);
-        const matchesBusinessType = customer.business_type
+        const matchesCity = customerCity
           .toLowerCase()
           .includes(normalizedSearch);
         const matchesPhone = (customer.phone ?? "")
           .toLowerCase()
           .includes(normalizedSearch);
 
-        if (!matchesName && !matchesBusinessType && !matchesPhone) {
+        if (!matchesName && !matchesCity && !matchesPhone) {
           return false;
         }
       }
       return true;
     });
-  }, [customers, searchQuery, selectedBusinessType, statusFilter]);
+  }, [customers, searchQuery, selectedCity, statusFilter]);
 
   const hasActiveFilters =
     searchQuery.trim() !== "" ||
-    selectedBusinessType !== "all" ||
+    selectedCity !== "all" ||
     statusFilter !== "active";
 
   function handleStatusFilterChange(nextStatus: StatusFilter) {
@@ -254,7 +252,7 @@ export function CustomersPage() {
 
   function clearFilters() {
     setSearchQuery("");
-    setSelectedBusinessType("all");
+    setSelectedCity("all");
     handleStatusFilterChange("active");
   }
 
@@ -262,7 +260,7 @@ export function CustomersPage() {
     setEditingCustomer(null);
     setCustomerForm({
       name: "",
-      business_type: "",
+      city: "",
       phone: "",
       notes: "",
     });
@@ -274,7 +272,7 @@ export function CustomersPage() {
     setEditingCustomer(customer);
     setCustomerForm({
       name: customer.name,
-      business_type: customer.business_type,
+      city: customer.city ?? "",
       phone: customer.phone ?? "",
       notes: customer.notes ?? "",
     });
@@ -297,7 +295,7 @@ export function CustomersPage() {
 
     const payload = {
       name: customerForm.name.trim(),
-      business_type: customerForm.business_type.trim(),
+      city: customerForm.city.trim(),
       phone: trimmedPhone ? trimmedPhone : null,
       notes: trimmedNotes ? trimmedNotes : null,
     };
@@ -389,8 +387,8 @@ export function CustomersPage() {
             </span>
           </div>
           <p className="mt-1 text-sm ks-text-muted">
-            Manage retail shops, wholesalers, and business accounts, contact
-            details, delivery notes, and active status.
+            Manage business accounts by city, contact details, delivery notes,
+            and active status.
           </p>
         </div>
 
@@ -548,37 +546,37 @@ export function CustomersPage() {
               type="search"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search by name, business type, or phone..."
+              placeholder="Search by name, city, or phone..."
               className="mt-1.5 block w-full rounded-xl border ks-border-subtle bg-transparent px-3.5 py-2 text-sm ks-text-primary placeholder:text-slate-400 focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600/20"
             />
           </div>
 
           <div className="sm:col-span-6 md:col-span-3">
             <label
-              htmlFor="customer-business-type-filter"
+              htmlFor="customer-city-filter"
               className="block text-xs font-medium ks-text-secondary"
             >
-              Business Type
+              City
             </label>
             <select
-              id="customer-business-type-filter"
-              value={selectedBusinessType}
-              onChange={(e) => setSelectedBusinessType(e.target.value)}
+              id="customer-city-filter"
+              value={selectedCity}
+              onChange={(e) => setSelectedCity(e.target.value)}
               className="mt-1.5 block w-full rounded-xl border ks-border-subtle bg-transparent px-3 py-2 text-sm ks-text-primary focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600/20"
             >
               <option
                 value="all"
                 className="bg-white text-slate-900 dark:bg-slate-900 dark:text-slate-100"
               >
-                All business types
+                All cities
               </option>
-              {businessTypes.map((type) => (
+              {cities.map((city) => (
                 <option
-                  key={type}
-                  value={type}
+                  key={city}
+                  value={city}
                   className="bg-white text-slate-900 dark:bg-slate-900 dark:text-slate-100"
                 >
-                  {type}
+                  {city}
                 </option>
               ))}
             </select>
@@ -716,7 +714,7 @@ export function CustomersPage() {
                       Customer Name
                     </th>
                     <th scope="col" className="px-4 py-3.5">
-                      Business Type
+                      City
                     </th>
                     <th scope="col" className="px-4 py-3.5">
                       Phone
@@ -747,9 +745,15 @@ export function CustomersPage() {
                         </div>
                       </td>
                       <td className="px-4 py-4">
-                        <span className="ks-pill-neutral rounded-lg px-2.5 py-1 text-xs font-semibold">
-                          {customer.business_type}
-                        </span>
+                        {customer.city ? (
+                          <span className="ks-pill-neutral rounded-lg px-2.5 py-1 text-xs font-semibold">
+                            {customer.city}
+                          </span>
+                        ) : (
+                          <span className="text-xs italic ks-text-muted">
+                            No city
+                          </span>
+                        )}
                       </td>
                       <td className="px-4 py-4 ks-text-secondary">
                         {customer.phone ? (
@@ -830,7 +834,7 @@ export function CustomersPage() {
                         {customer.name}
                       </h3>
                       <p className="text-xs ks-text-muted">
-                        {customer.business_type} &middot; ID #{customer.id}
+                        {customer.city ?? "No city"} &middot; ID #{customer.id}
                       </p>
                     </div>
                     {customer.is_active ? (
@@ -980,7 +984,7 @@ export function CustomersPage() {
                       name: e.target.value,
                     }))
                   }
-                  placeholder="e.g. Selam Mini Market"
+                  placeholder="e.g. Abebe Hotel"
                   className="mt-1.5 block w-full rounded-xl border ks-border-subtle bg-transparent px-3.5 py-2.5 text-sm ks-text-primary placeholder:text-slate-400 focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600/20"
                 />
                 <p className="mt-1 text-[11px] ks-text-muted">
@@ -990,29 +994,29 @@ export function CustomersPage() {
 
               <div>
                 <label
-                  htmlFor="customer-form-business-type"
+                  htmlFor="customer-form-city"
                   className="block text-xs font-semibold ks-text-secondary"
                 >
-                  Business Type <span className="text-red-500">*</span>
+                  City <span className="text-red-500">*</span>
                 </label>
                 <input
-                  id="customer-form-business-type"
+                  id="customer-form-city"
                   type="text"
-                  maxLength={64}
+                  maxLength={100}
                   required
                   disabled={isSavingCustomer}
-                  value={customerForm.business_type}
+                  value={customerForm.city}
                   onChange={(e) =>
                     setCustomerForm((prev) => ({
                       ...prev,
-                      business_type: e.target.value,
+                      city: e.target.value,
                     }))
                   }
-                  placeholder="e.g. Retail Shop, Supermarket, Wholesaler"
+                  placeholder="e.g. Sagure, Itayya, Addis Ababa"
                   className="mt-1.5 block w-full rounded-xl border ks-border-subtle bg-transparent px-3.5 py-2.5 text-sm ks-text-primary placeholder:text-slate-400 focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600/20"
                 />
                 <p className="mt-1 text-[11px] ks-text-muted">
-                  Required, up to 64 characters.
+                  Required, up to 100 characters.
                 </p>
               </div>
 
@@ -1061,7 +1065,7 @@ export function CustomersPage() {
                       notes: e.target.value,
                     }))
                   }
-                  placeholder="e.g. Morning delivery preferred, Bole sub-city"
+                  placeholder="e.g. Morning delivery preferred, business description or owner notes"
                   className="mt-1.5 block w-full rounded-xl border ks-border-subtle bg-transparent px-3.5 py-2.5 text-sm ks-text-primary placeholder:text-slate-400 focus:border-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600/20"
                 />
                 <p className="mt-1 text-[11px] ks-text-muted">

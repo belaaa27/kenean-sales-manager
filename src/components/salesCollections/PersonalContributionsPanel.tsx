@@ -13,6 +13,7 @@ import {
   type PersonalContributionRecord,
   type PersonalContributionRecoveryStatus,
 } from "../../api/salesCollections";
+import { CustomerSearchSelect } from "./CustomerSearchSelect";
 import type { SelectableCustomer } from "./SalesPanel";
 
 export interface PersonalContributionsPanelProps {
@@ -56,21 +57,16 @@ export function PersonalContributionsPanel({
   refreshToken = 0,
   onContributionChanged,
 }: PersonalContributionsPanelProps) {
-  const activeCustomers = useMemo(
-    () => customers.filter((c) => c.is_active !== false),
-    [customers],
-  );
-
   const [selectedCustomerId, setSelectedCustomerId] = useState<string>("");
+
   const effectiveCustomerId = useMemo(() => {
-    if (selectedCustomerId) {
-      const stillActive = activeCustomers.some(
-        (c) => String(c.id) === selectedCustomerId,
-      );
-      if (stillActive) return selectedCustomerId;
+    if (!selectedCustomerId) return "";
+    const match = customers.find((c) => String(c.id) === selectedCustomerId);
+    if (match && match.is_active === false) {
+      return "";
     }
-    return activeCustomers[0] ? String(activeCustomers[0].id) : "";
-  }, [activeCustomers, selectedCustomerId]);
+    return selectedCustomerId;
+  }, [customers, selectedCustomerId]);
 
   const [saleIdInput, setSaleIdInput] = useState<string>("");
   const [contributedAmount, setContributedAmount] = useState<string>("");
@@ -279,24 +275,16 @@ export function PersonalContributionsPanel({
 
       <form onSubmit={handleCreateContribution} className="space-y-4">
         <div className="grid gap-4 sm:grid-cols-3">
-          <div>
-            <label className="block text-xs font-medium ks-text-secondary">
-              Customer
-            </label>
-            <select
-              value={effectiveCustomerId}
-              onChange={(e) => setSelectedCustomerId(e.target.value)}
-              style={fieldControlStyle}
-              className="mt-1 w-full border px-3 py-2 text-sm"
-            >
-              <option value="">Select customer...</option>
-              {activeCustomers.map((c) => (
-                <option key={c.id} value={String(c.id)}>
-                  {c.name} (#{c.id})
-                </option>
-              ))}
-            </select>
-          </div>
+          <CustomerSearchSelect
+            id="contributions-customer-search"
+            label="Customer"
+            customers={customers}
+            selectedCustomerId={effectiveCustomerId}
+            onChange={(nextId) => {
+              setSelectedCustomerId(nextId);
+              setFormError(null);
+            }}
+          />
 
           <div>
             <label className="block text-xs font-medium ks-text-secondary">

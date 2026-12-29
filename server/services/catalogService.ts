@@ -1,5 +1,6 @@
-import { Transaction } from "sequelize";
+import { Op, Transaction, type WhereOptions } from "sequelize";
 import { sequelize } from "../config/database.js";
+import type { CustomerAttributes } from "../models/Customer.js";
 import {
   Product,
   ProductUnit,
@@ -17,6 +18,15 @@ export class ServiceError extends Error {
     this.statusCode = statusCode;
   }
 }
+
+export interface ListCustomersOptions {
+  includeInactive?: boolean;
+  q?: string;
+  limit?: number;
+}
+
+const DEFAULT_CUSTOMER_SEARCH_LIMIT = 15;
+const MAX_CUSTOMER_SEARCH_LIMIT = 50;
 
 function normalizeText(
   value: unknown,
@@ -58,6 +68,21 @@ function normalizeOptionalText(
     );
   }
   return trimmed;
+}
+
+function escapeLikePattern(raw: string): string {
+  return raw.replace(/[\\%_]/g, "\\$&");
+}
+
+function clampCustomerSearchLimit(limit?: number): number {
+  if (limit === undefined || !Number.isFinite(limit)) {
+    return DEFAULT_CUSTOMER_SEARCH_LIMIT;
+  }
+  const integerLimit = Math.floor(limit);
+  if (integerLimit <= 0) {
+    return DEFAULT_CUSTOMER_SEARCH_LIMIT;
+  }
+  return Math.min(integerLimit, MAX_CUSTOMER_SEARCH_LIMIT);
 }
 
 function formatConversionFactor(value: string | number): string {
@@ -401,17 +426,52 @@ export async function updateProductUnit(
 // ============================================================================
 
 export async function listCustomers(
-  includeInactive = false,
+  includeInactiveOrOptions: boolean | ListCustomersOptions = false,
 ): Promise<Customer[]> {
+  const options: ListCustomersOptions =
+    typeof includeInactiveOrOptions === "boolean"
+      ? { includeInactive: includeInactiveOrOptions }
+      : (includeInactiveOrOptions ?? {});
+
+  const includeInactive = Boolean(options.includeInactive);
+  const trimmedQuery = options.q?.trim() ?? "";
+  const hasQuery = trimmedQuery.length > 0;
+
+  const whereClauses: WhereOptions<CustomerAttributes>[] = [];
+  if (!includeInactive) {
+    whereClauses.push({ is_active: true });
+  }
+
+  if (hasQuery) {
+    const pattern = `%${escapeLikePattern(trimmedQuery)}%`;
+    whereClauses.push({
+      [Op.or]: [
+        { name: { [Op.like]: pattern } },
+        { city: { [Op.like]: pattern } },
+        { phone: { [Op.like]: pattern } },
+      ],
+    });
+  }
+
+  const where: WhereOptions<CustomerAttributes> | undefined =
+    whereClauses.length === 0
+      ? undefined
+      : whereClauses.length === 1
+        ? whereClauses[0]
+        : { [Op.and]: whereClauses };
+
   return Customer.findAll({
-    where: includeInactive ? undefined : { is_active: true },
+    where,
     order: [["name", "ASC"]],
+    ...(hasQuery || options.limit !== undefined
+      ? { limit: clampCustomerSearchLimit(options.limit) }
+      : {}),
   });
 }
 
 export interface CreateCustomerInput {
   name: string;
-  business_type: string;
+  city: string;
   phone?: string | null;
   notes?: string | null;
 }
@@ -421,7 +481,7 @@ export async function createCustomer(
   userId: number,
 ): Promise<Customer> {
   const name = normalizeText(input.name, "name", 150);
-  const businessType = normalizeText(input.business_type, "business_type", 64);
+  const city = normalizeText(input.city, "city", 100);
   const phone = normalizeOptionalText(input.phone, "phone", 32);
   const notes = normalizeOptionalText(input.notes, "notes");
 
@@ -429,7 +489,7 @@ export async function createCustomer(
     const customer = await Customer.create(
       {
         name,
-        business_type: businessType,
+        city,
         phone,
         notes,
         is_active: true,
@@ -446,7 +506,7 @@ export async function createCustomer(
         before_state: null,
         after_state: {
           name: customer.name,
-          business_type: customer.business_type,
+          city: customer.city,
           phone: customer.phone,
           notes: customer.notes,
           is_active: customer.is_active,
@@ -461,7 +521,7 @@ export async function createCustomer(
 
 export interface UpdateCustomerInput {
   name?: string;
-  business_type?: string;
+  city?: string;
   phone?: string | null;
   notes?: string | null;
   is_active?: boolean;
@@ -483,7 +543,7 @@ export async function updateCustomer(
 
     const beforeState = {
       name: customer.name,
-      business_type: customer.business_type,
+      city: customer.city,
       phone: customer.phone,
       notes: customer.notes,
       is_active: customer.is_active,
@@ -493,12 +553,8 @@ export async function updateCustomer(
       customer.name = normalizeText(input.name, "name", 150);
     }
 
-    if (input.business_type !== undefined) {
-      customer.business_type = normalizeText(
-        input.business_type,
-        "business_type",
-        64,
-      );
+    if (input.city !== undefined) {
+      customer.city = normalizeText(input.city, "city", 100);
     }
 
     if (input.phone !== undefined) {
@@ -527,7 +583,7 @@ export async function updateCustomer(
         before_state: beforeState,
         after_state: {
           name: customer.name,
-          business_type: customer.business_type,
+          city: customer.city,
           phone: customer.phone,
           notes: customer.notes,
           is_active: customer.is_active,

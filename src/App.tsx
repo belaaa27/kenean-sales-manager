@@ -340,6 +340,13 @@ function AuthenticatedWorkspace() {
     return open ? open.id : null;
   }, [workdays]);
 
+  const handleCustomerCreated = useCallback((created: SelectableCustomer) => {
+    setCustomers((prev) => {
+      const withoutDuplicate = prev.filter((item) => item.id !== created.id);
+      return [created, ...withoutDuplicate];
+    });
+  }, []);
+
   const runSalesCollectionsContextLoad = useCallback(
     (isCancelled: () => boolean) => {
       void Promise.resolve().then(async () => {
@@ -566,7 +573,7 @@ function AuthenticatedWorkspace() {
       : activePage === "collections"
         ? "Customer payments, personal contribution recovery, admin remittances, and daily settlement"
         : activePage === "customers"
-          ? "Customer accounts, business types, contact numbers, and notes"
+          ? "Customer accounts, cities, contact numbers, and notes"
           : activePage === "products"
             ? "Product catalog, base units, and configurable selling units"
             : activePage === "stock"
@@ -1114,6 +1121,7 @@ function AuthenticatedWorkspace() {
                 selectedWorkdayId={selectedWorkdayId}
                 customers={customers}
                 products={products}
+                onCustomerCreated={handleCustomerCreated}
               />
             </div>
           ) : (

@@ -4,7 +4,7 @@ import { sequelize } from "../config/database.js";
 export interface CustomerAttributes {
   id: number;
   name: string;
-  business_type: string;
+  city: string | null;
   phone: string | null;
   notes: string | null;
   is_active: boolean;
@@ -14,7 +14,7 @@ export interface CustomerAttributes {
 
 export type CustomerCreationAttributes = Optional<
   CustomerAttributes,
-  "id" | "phone" | "notes" | "is_active" | "created_at" | "updated_at"
+  "id" | "city" | "phone" | "notes" | "is_active" | "created_at" | "updated_at"
 >;
 
 export class Customer
@@ -23,7 +23,7 @@ export class Customer
 {
   declare id: number;
   declare name: string;
-  declare business_type: string;
+  declare city: string | null;
   declare phone: string | null;
   declare notes: string | null;
   declare is_active: boolean;
@@ -45,12 +45,9 @@ Customer.init(
         notEmpty: true,
       },
     },
-    business_type: {
-      type: DataTypes.STRING(64),
-      allowNull: false,
-      validate: {
-        notEmpty: true,
-      },
+    city: {
+      type: DataTypes.STRING(100),
+      allowNull: true,
     },
     phone: {
       type: DataTypes.STRING(32),

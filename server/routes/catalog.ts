@@ -192,7 +192,28 @@ router.get(
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       const includeInactive = parseIncludeInactive(req.query.includeInactive);
-      const customers = await listCustomers(includeInactive);
+      const rawQ = typeof req.query.q === "string" ? req.query.q.trim() : "";
+      const hasLimitParam = req.query.limit !== undefined;
+      const rawLimit = hasLimitParam ? Number(req.query.limit) : undefined;
+
+      if (
+        hasLimitParam &&
+        (!Number.isFinite(rawLimit) ||
+          !Number.isInteger(rawLimit) ||
+          (rawLimit ?? 0) <= 0)
+      ) {
+        throw new ServiceError("Invalid limit", 400);
+      }
+
+      const customers =
+        rawQ || hasLimitParam
+          ? await listCustomers({
+              includeInactive,
+              q: rawQ || undefined,
+              limit: rawLimit,
+            })
+          : await listCustomers(includeInactive);
+
       res.status(200).json({ customers });
     } catch (err) {
       next(err);
@@ -210,7 +231,7 @@ router.post(
       const customer = await createCustomer(
         {
           name: body.name as string,
-          business_type: body.business_type as string,
+          city: body.city as string,
           phone: body.phone as string | null | undefined,
           notes: body.notes as string | null | undefined,
         },
@@ -235,7 +256,7 @@ router.patch(
         customerId,
         {
           name: body.name as string | undefined,
-          business_type: body.business_type as string | undefined,
+          city: body.city as string | undefined,
           phone: body.phone as string | null | undefined,
           notes: body.notes as string | null | undefined,
           is_active: body.is_active as boolean | undefined,

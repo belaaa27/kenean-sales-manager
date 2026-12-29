@@ -51,7 +51,7 @@ export interface UpdateProductUnitPayload {
 export interface Customer {
   id: number;
   name: string;
-  business_type: string;
+  city: string | null;
   phone: string | null;
   notes: string | null;
   is_active: boolean;
@@ -61,17 +61,22 @@ export interface Customer {
 
 export interface CreateCustomerPayload {
   name: string;
-  business_type: string;
+  city: string;
   phone?: string | null;
   notes?: string | null;
 }
 
 export interface UpdateCustomerPayload {
   name?: string;
-  business_type?: string;
+  city?: string;
   phone?: string | null;
   notes?: string | null;
   is_active?: boolean;
+}
+
+export interface SearchCustomersParams {
+  q: string;
+  limit?: number;
 }
 
 interface ProductsListResponse {
@@ -168,6 +173,28 @@ export async function getCustomers(
   const query = includeInactive ? "?includeInactive=true" : "";
   const response = await apiRequest<CustomersListResponse>(
     `${CATALOG_BASE_PATH}/customers${query}`,
+    {
+      method: "GET",
+    },
+  );
+  return Array.isArray(response.customers) ? response.customers : [];
+}
+
+export async function searchCustomers(
+  params: SearchCustomersParams,
+): Promise<Customer[]> {
+  const trimmedQ = params.q.trim();
+  if (!trimmedQ) {
+    return [];
+  }
+
+  const searchParams = new URLSearchParams({ q: trimmedQ });
+  if (params.limit !== undefined) {
+    searchParams.set("limit", String(params.limit));
+  }
+
+  const response = await apiRequest<CustomersListResponse>(
+    `${CATALOG_BASE_PATH}/customers?${searchParams.toString()}`,
     {
       method: "GET",
     },

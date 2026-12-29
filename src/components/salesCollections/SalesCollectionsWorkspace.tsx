@@ -16,6 +16,7 @@ export interface SalesCollectionsWorkspaceProps {
   selectedWorkdayId: number | null;
   customers: SelectableCustomer[];
   products: SelectableProduct[];
+  onCustomerCreated?: (customer: SelectableCustomer) => void;
 }
 
 export function SalesCollectionsWorkspace({
@@ -24,6 +25,7 @@ export function SalesCollectionsWorkspace({
   selectedWorkdayId,
   customers,
   products,
+  onCustomerCreated,
 }: SalesCollectionsWorkspaceProps) {
   const [refreshToken, setRefreshToken] = useState(0);
   const activeWorkdayId = selectedWorkdayId ?? openWorkdayId;
@@ -43,6 +45,7 @@ export function SalesCollectionsWorkspace({
           selectedWorkdayId={selectedWorkdayId}
           customers={customers}
           products={products}
+          onCustomerCreated={onCustomerCreated}
           onSaleCreated={bumpRefresh}
         />
       )}

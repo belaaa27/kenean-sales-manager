@@ -2,6 +2,7 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type FormEvent,
 } from "react";
@@ -14,10 +15,17 @@ import {
   type SaleItemRecord,
   type SaleRecord,
 } from "../../api/salesCollections";
+import {
+  createCustomer,
+  searchCustomers,
+  type Customer,
+} from "../../services/catalogService";
 
 export interface SelectableCustomer {
   id: number;
   name: string;
+  city?: string | null;
+  phone?: string | null;
   is_active?: boolean;
 }
 
@@ -43,6 +51,7 @@ export interface SalesPanelProps {
   selectedWorkdayId: number | null;
   customers: SelectableCustomer[];
   products: SelectableProduct[];
+  onCustomerCreated?: (customer: SelectableCustomer) => void;
   onSaleCreated?: (sale: SaleRecord, items: SaleItemRecord[]) => void;
 }
 
@@ -55,6 +64,15 @@ interface DraftSaleLine {
   isPriceOverride: boolean;
   priceOverrideReason: string;
 }
+
+interface CustomerSearchState {
+  query: string;
+  items: SelectableCustomer[];
+  error: string | null;
+}
+
+const SEARCH_DEBOUNCE_MS = 300;
+const SEARCH_RESULT_LIMIT = 15;
 
 const fieldControlStyle = {
   backgroundColor: "var(--surface)",
@@ -105,32 +123,53 @@ function formatDisplayMoney(amount: number): string {
   return `${amount.toFixed(2)} ETB`;
 }
 
+function toSelectableCustomer(customer: Customer): SelectableCustomer {
+  return {
+    id: customer.id,
+    name: customer.name,
+    city: customer.city,
+    phone: customer.phone,
+    is_active: customer.is_active,
+  };
+}
+
 export function SalesPanel({
   openWorkdayId,
   selectedWorkdayId,
   customers,
   products,
+  onCustomerCreated,
   onSaleCreated,
 }: SalesPanelProps) {
-  const activeCustomers = useMemo(
-    () => customers.filter((c) => c.is_active !== false),
-    [customers],
-  );
   const activeProducts = useMemo(
     () => products.filter((p) => p.is_active !== false),
     [products],
   );
 
-  const [selectedCustomerId, setSelectedCustomerId] = useState<string>("");
-  const effectiveCustomerId = useMemo(() => {
-    if (selectedCustomerId) {
-      const stillActive = activeCustomers.some(
-        (c) => String(c.id) === selectedCustomerId,
-      );
-      if (stillActive) return selectedCustomerId;
-    }
-    return activeCustomers[0] ? String(activeCustomers[0].id) : "";
-  }, [activeCustomers, selectedCustomerId]);
+  // Pinned customer selection: never auto-replaced by customers[0].
+  const [selectedCustomer, setSelectedCustomer] =
+    useState<SelectableCustomer | null>(null);
+  const [customerSearch, setCustomerSearch] = useState<string>("");
+  const [searchState, setSearchState] = useState<CustomerSearchState>({
+    query: "",
+    items: [],
+    error: null,
+  });
+  const [pendingSearchQuery, setPendingSearchQuery] = useState<string | null>(
+    null,
+  );
+  const [selectorOpen, setSelectorOpen] = useState(false);
+
+  const selectorContainerRef = useRef<HTMLDivElement | null>(null);
+
+  // Quick-create customer modal state inside selector
+  const [quickCreateOpen, setQuickCreateOpen] = useState(false);
+  const [newCustomerName, setNewCustomerName] = useState("");
+  const [newCustomerCity, setNewCustomerCity] = useState("");
+  const [newCustomerPhone, setNewCustomerPhone] = useState("");
+  const [newCustomerNotes, setNewCustomerNotes] = useState("");
+  const [creatingCustomer, setCreatingCustomer] = useState(false);
+  const [quickCreateError, setQuickCreateError] = useState<string | null>(null);
 
   const [notes, setNotes] = useState<string>("");
   const [lines, setLines] = useState<DraftSaleLine[]>([
@@ -152,6 +191,102 @@ export function SalesPanel({
   const [voidReason, setVoidReason] = useState<string>("");
   const [voidingSale, setVoidingSale] = useState(false);
   const [actionMessage, setActionMessage] = useState<string | null>(null);
+
+  const effectiveSelectedCustomer = useMemo<SelectableCustomer | null>(() => {
+    if (!selectedCustomer) return null;
+    const match = customers.find((c) => c.id === selectedCustomer.id);
+    if (!match) return selectedCustomer;
+    if (match.is_active === false) return null;
+    return {
+      ...selectedCustomer,
+      name: match.name,
+      city: match.city !== undefined ? match.city : selectedCustomer.city,
+      phone: match.phone !== undefined ? match.phone : selectedCustomer.phone,
+      is_active: match.is_active,
+    };
+  }, [customers, selectedCustomer]);
+
+  // Close selector popover on outside click or Escape.
+  useEffect(() => {
+    function handleOutsideClick(event: MouseEvent) {
+      if (
+        selectorContainerRef.current &&
+        !selectorContainerRef.current.contains(event.target as Node)
+      ) {
+        setSelectorOpen(false);
+      }
+    }
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        if (quickCreateOpen && !creatingCustomer) {
+          setQuickCreateOpen(false);
+          return;
+        }
+        setSelectorOpen(false);
+      }
+    }
+
+    document.addEventListener("mousedown", handleOutsideClick);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handleOutsideClick);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [quickCreateOpen, creatingCustomer]);
+
+  const trimmedSearch = customerSearch.trim();
+
+  // Debounced backend search; empty search never fetches the full directory.
+  useEffect(() => {
+    if (!trimmedSearch) {
+      return;
+    }
+
+    let cancelled = false;
+
+    const timer = window.setTimeout(() => {
+      void searchCustomers({ q: trimmedSearch, limit: SEARCH_RESULT_LIMIT })
+        .then((matches) => {
+          if (cancelled) return;
+          setSearchState({
+            query: trimmedSearch,
+            items: matches
+              .filter((c) => c.is_active !== false)
+              .map(toSelectableCustomer),
+            error: null,
+          });
+        })
+        .catch((err) => {
+          if (cancelled) return;
+          setSearchState({
+            query: trimmedSearch,
+            items: [],
+            error:
+              err instanceof Error ? err.message : "Failed to search customers",
+          });
+        })
+        .finally(() => {
+          if (!cancelled) {
+            setPendingSearchQuery((prev) =>
+              prev === trimmedSearch ? null : prev,
+            );
+          }
+        });
+    }, SEARCH_DEBOUNCE_MS);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [trimmedSearch]);
+
+  const isSearchingCustomers =
+    trimmedSearch.length > 0 &&
+    (pendingSearchQuery === trimmedSearch ||
+      searchState.query !== trimmedSearch);
+  const visibleSearchResults = trimmedSearch ? searchState.items : [];
+  const visibleSearchError = trimmedSearch ? searchState.error : null;
 
   const runSalesLoad = useCallback(
     (isCancelled: () => boolean) => {
@@ -217,6 +352,82 @@ export function SalesPanel({
       setLoadingBalance(false);
     }
   }, []);
+
+  const handleSelectCustomer = (customer: SelectableCustomer) => {
+    setSelectedCustomer(customer);
+    setSelectorOpen(false);
+    setFormError(null);
+  };
+
+  const handleClearSelectedCustomer = () => {
+    setSelectedCustomer(null);
+    setFormError(null);
+  };
+
+  const openQuickCreateModal = () => {
+    setQuickCreateError(null);
+    setNewCustomerName(customerSearch.trim());
+    setNewCustomerCity("");
+    setNewCustomerPhone("");
+    setNewCustomerNotes("");
+    setSelectorOpen(false);
+    setQuickCreateOpen(true);
+  };
+
+  const handleQuickCreateSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setQuickCreateError(null);
+
+    const trimmedName = newCustomerName.trim();
+    const trimmedCity = newCustomerCity.trim();
+    const trimmedPhone = newCustomerPhone.trim();
+    const trimmedNotes = newCustomerNotes.trim();
+
+    if (!trimmedName) {
+      setQuickCreateError("Customer name is required.");
+      return;
+    }
+    if (trimmedName.length > 150) {
+      setQuickCreateError("Customer name must not exceed 150 characters.");
+      return;
+    }
+    if (!trimmedCity) {
+      setQuickCreateError("City is required.");
+      return;
+    }
+    if (trimmedCity.length > 100) {
+      setQuickCreateError("City must not exceed 100 characters.");
+      return;
+    }
+    if (trimmedPhone.length > 32) {
+      setQuickCreateError("Phone number must not exceed 32 characters.");
+      return;
+    }
+
+    setCreatingCustomer(true);
+    try {
+      const created = await createCustomer({
+        name: trimmedName,
+        city: trimmedCity,
+        phone: trimmedPhone ? trimmedPhone : null,
+        notes: trimmedNotes ? trimmedNotes : null,
+      });
+
+      const selectable = toSelectableCustomer(created);
+      setSelectedCustomer(selectable);
+      setCustomerSearch(created.name);
+      setPendingSearchQuery(created.name);
+      setQuickCreateOpen(false);
+      setFormError(null);
+      onCustomerCreated?.(selectable);
+    } catch (err) {
+      setQuickCreateError(
+        err instanceof Error ? err.message : "Unable to create customer.",
+      );
+    } finally {
+      setCreatingCustomer(false);
+    }
+  };
 
   const getUnitsForProduct = useCallback(
     (productIdStr: string): SelectableProductUnit[] => {
@@ -307,9 +518,11 @@ export function SalesPanel({
       return;
     }
 
-    const parsedCustomerId = Number(effectiveCustomerId);
+    const parsedCustomerId = effectiveSelectedCustomer
+      ? effectiveSelectedCustomer.id
+      : NaN;
     if (!Number.isInteger(parsedCustomerId) || parsedCustomerId <= 0) {
-      setFormError("Please select an active customer.");
+      setFormError("Please search and select an active customer.");
       return;
     }
 
@@ -437,23 +650,152 @@ export function SalesPanel({
 
       <form onSubmit={handleSubmitSale} className="space-y-4">
         <div className="grid gap-4 sm:grid-cols-2">
-          <div>
-            <label className="block text-xs font-medium ks-text-secondary">
+          <div ref={selectorContainerRef} className="relative">
+            <label
+              htmlFor="sales-customer-search"
+              className="block text-xs font-medium ks-text-secondary"
+            >
               Customer
             </label>
-            <select
-              value={effectiveCustomerId}
-              onChange={(e) => setSelectedCustomerId(e.target.value)}
-              style={fieldControlStyle}
-              className="mt-1 w-full border px-3 py-2 text-sm"
-            >
-              <option value="">Select customer...</option>
-              {activeCustomers.map((c) => (
-                <option key={c.id} value={String(c.id)}>
-                  {c.name} (#{c.id})
-                </option>
-              ))}
-            </select>
+
+            {effectiveSelectedCustomer && (
+              <div
+                style={nestedPanelStyle}
+                className="mt-1 mb-1.5 flex items-center justify-between gap-2 border px-3 py-1.5 text-xs"
+              >
+                <div className="min-w-0">
+                  <span className="font-semibold ks-text-primary">
+                    {effectiveSelectedCustomer.name}
+                  </span>
+                  <span className="ml-1.5 ks-text-muted">
+                    #{effectiveSelectedCustomer.id}
+                    {effectiveSelectedCustomer.city
+                      ? ` · ${effectiveSelectedCustomer.city}`
+                      : ""}
+                    {effectiveSelectedCustomer.phone
+                      ? ` · ${effectiveSelectedCustomer.phone}`
+                      : ""}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleClearSelectedCustomer}
+                  className="shrink-0 text-xs font-medium ks-text-secondary hover:ks-text-primary underline"
+                >
+                  Change
+                </button>
+              </div>
+            )}
+
+            <div className="flex gap-2">
+              <input
+                id="sales-customer-search"
+                type="search"
+                autoComplete="off"
+                value={customerSearch}
+                onFocus={() => setSelectorOpen(true)}
+                onChange={(e) => {
+                  const nextValue = e.target.value;
+                  const nextTrimmed = nextValue.trim();
+                  setCustomerSearch(nextValue);
+                  setPendingSearchQuery(nextTrimmed || null);
+                  setSelectorOpen(true);
+                }}
+                placeholder="Search customer by name, city, or phone..."
+                style={fieldControlStyle}
+                className="mt-1 w-full border px-3 py-2 text-sm"
+              />
+              <button
+                type="button"
+                onClick={openQuickCreateModal}
+                style={fieldControlStyle}
+                className="mt-1 shrink-0 border px-3 py-2 text-xs font-medium ks-text-secondary hover:opacity-90"
+              >
+                + New
+              </button>
+            </div>
+
+            {selectorOpen && (
+              <div
+                role="listbox"
+                aria-label="Customer search results"
+                style={fieldControlStyle}
+                className="absolute z-30 mt-1 w-full overflow-hidden border shadow-lg"
+              >
+                {!trimmedSearch ? (
+                  <div className="px-3 py-2.5 text-xs ks-text-muted">
+                    Type at least 1 character to search customers by name, city,
+                    or phone.
+                  </div>
+                ) : isSearchingCustomers ? (
+                  <div className="px-3 py-2.5 text-xs ks-text-muted">
+                    Searching customers...
+                  </div>
+                ) : visibleSearchError ? (
+                  <div
+                    style={{ color: "var(--danger)" }}
+                    className="px-3 py-2.5 text-xs"
+                  >
+                    {visibleSearchError}
+                  </div>
+                ) : visibleSearchResults.length === 0 ? (
+                  <div className="px-3 py-2.5 text-xs ks-text-muted">
+                    No matching active customers for &ldquo;{trimmedSearch}
+                    &rdquo;.
+                  </div>
+                ) : (
+                  <ul className="max-h-56 divide-y ks-border-subtle overflow-y-auto">
+                    {visibleSearchResults.map((customer) => {
+                      const isSelected =
+                        effectiveSelectedCustomer?.id === customer.id;
+                      return (
+                        <li key={customer.id}>
+                          <button
+                            type="button"
+                            role="option"
+                            aria-selected={isSelected}
+                            onClick={() => handleSelectCustomer(customer)}
+                            style={{
+                              backgroundColor: isSelected
+                                ? "var(--brand-soft)"
+                                : "transparent",
+                            }}
+                            className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-xs hover:bg-slate-500/10"
+                          >
+                            <div className="min-w-0">
+                              <p className="truncate font-semibold ks-text-primary">
+                                {customer.name}
+                              </p>
+                              <p className="truncate ks-text-muted">
+                                {customer.city || "No city"}
+                                {customer.phone ? ` · ${customer.phone}` : ""}
+                              </p>
+                            </div>
+                            <span className="shrink-0 ks-text-muted">
+                              #{customer.id}
+                            </span>
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+
+                <div
+                  style={nestedPanelStyle}
+                  className="flex items-center justify-between border-t px-3 py-2 text-xs"
+                >
+                  <span className="ks-text-muted">Need a new account?</span>
+                  <button
+                    type="button"
+                    onClick={openQuickCreateModal}
+                    className="font-semibold text-emerald-700 hover:underline dark:text-emerald-300"
+                  >
+                    + Create New Customer
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
 
           <div>
@@ -845,6 +1187,157 @@ export function SalesPanel({
           )}
         </div>
       </div>
+
+      {quickCreateOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="quick-create-customer-title"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs"
+        >
+          <div className="ks-surface-card w-full max-w-md rounded-2xl p-5 shadow-2xl">
+            <div className="flex items-start justify-between gap-3 border-b ks-border-subtle pb-3">
+              <div>
+                <h3
+                  id="quick-create-customer-title"
+                  className="text-base font-bold ks-text-primary"
+                >
+                  Create New Customer
+                </h3>
+                <p className="mt-0.5 text-xs ks-text-muted">
+                  Name and city are required. The new customer will be selected
+                  immediately for this sale.
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={creatingCustomer}
+                onClick={() => setQuickCreateOpen(false)}
+                aria-label="Close quick create customer modal"
+                className="rounded-lg px-2 py-1 text-xs font-medium ks-text-muted hover:ks-text-primary"
+              >
+                Close
+              </button>
+            </div>
+
+            <form
+              onSubmit={(e) => void handleQuickCreateSubmit(e)}
+              className="mt-4 space-y-3"
+              noValidate
+            >
+              {quickCreateError && (
+                <div
+                  role="alert"
+                  className="rounded-xl border border-red-300 bg-red-500/10 px-3 py-2 text-xs text-red-700 dark:border-red-500/40 dark:text-red-300"
+                >
+                  {quickCreateError}
+                </div>
+              )}
+
+              <div>
+                <label
+                  htmlFor="quick-customer-name"
+                  className="block text-xs font-semibold ks-text-secondary"
+                >
+                  Customer Name <span className="text-red-500">*</span>
+                </label>
+                <input
+                  id="quick-customer-name"
+                  type="text"
+                  maxLength={150}
+                  required
+                  disabled={creatingCustomer}
+                  value={newCustomerName}
+                  onChange={(e) => setNewCustomerName(e.target.value)}
+                  placeholder="e.g. Abebe Hotel"
+                  style={fieldControlStyle}
+                  className="mt-1 w-full border px-3 py-2 text-sm"
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="quick-customer-city"
+                  className="block text-xs font-semibold ks-text-secondary"
+                >
+                  City <span className="text-red-500">*</span>
+                </label>
+                <input
+                  id="quick-customer-city"
+                  type="text"
+                  maxLength={100}
+                  required
+                  disabled={creatingCustomer}
+                  value={newCustomerCity}
+                  onChange={(e) => setNewCustomerCity(e.target.value)}
+                  placeholder="e.g. Sagure, Itayya, Addis Ababa"
+                  style={fieldControlStyle}
+                  className="mt-1 w-full border px-3 py-2 text-sm"
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="quick-customer-phone"
+                  className="block text-xs font-semibold ks-text-secondary"
+                >
+                  Phone Number (Optional)
+                </label>
+                <input
+                  id="quick-customer-phone"
+                  type="tel"
+                  maxLength={32}
+                  disabled={creatingCustomer}
+                  value={newCustomerPhone}
+                  onChange={(e) => setNewCustomerPhone(e.target.value)}
+                  placeholder="e.g. +251911223344"
+                  style={fieldControlStyle}
+                  className="mt-1 w-full border px-3 py-2 text-sm"
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="quick-customer-notes"
+                  className="block text-xs font-semibold ks-text-secondary"
+                >
+                  Notes (Optional)
+                </label>
+                <textarea
+                  id="quick-customer-notes"
+                  rows={2}
+                  disabled={creatingCustomer}
+                  value={newCustomerNotes}
+                  onChange={(e) => setNewCustomerNotes(e.target.value)}
+                  placeholder="Delivery window or account notes"
+                  style={fieldControlStyle}
+                  className="mt-1 w-full border px-3 py-2 text-sm"
+                />
+              </div>
+
+              <div className="flex items-center justify-end gap-2 border-t ks-border-subtle pt-3">
+                <button
+                  type="button"
+                  disabled={creatingCustomer}
+                  onClick={() => setQuickCreateOpen(false)}
+                  style={fieldControlStyle}
+                  className="border px-3.5 py-2 text-xs font-medium ks-text-secondary"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={creatingCustomer}
+                  style={primaryActionButtonStyle}
+                  className="px-4 py-2 text-xs font-semibold transition-opacity hover:opacity-90 disabled:opacity-50"
+                >
+                  {creatingCustomer ? "Creating..." : "Create & Select"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </section>
   );
 }
